@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -14,7 +16,7 @@ plugins {
 //  - SDK nativo: el AAR se descarga del Discord Developer Portal y se coloca en app/libs/.
 //    Si no existe, la app compila igual y simplemente no publica presencia.
 // ---------------------------------------------------------------------------------------------
-val localProps = java.util.Properties().apply {
+val localProps = Properties().apply {
   val f = rootProject.file("local.properties")
   if (f.exists()) f.inputStream().use { load(it) }
 }
