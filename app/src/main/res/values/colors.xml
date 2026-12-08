@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="codex_bg">#111318</color>
+    <color name="codex_panel">#191C23</color>
+    <color name="codex_accent">#4F8CFF</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

@@ -1,0 +1,35 @@
+*.iml
+.gradle
+.kotlin
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.env
+debug.keystore
+
+# Firmas y secretos: NUNCA subir al repositorio
+*.jks
+*.keystore
+*.p12
+my-upload-key.jks
+google-services.json
+.env
+
+# Build
+app/build/
+build/
+.gradle/
+
+# SDK de Discord (descargado del Developer Portal; revisa sus términos antes de subirlo a un repo público)
+app/libs/*.aar
+local.properties

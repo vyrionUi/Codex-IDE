@@ -1,0 +1,6 @@
+{
+  "name": "CodeX IDE",
+  "description": "Entorno de desarrollo móvil nativo para Android con editor avanzado Sora Editor, resaltado de sintaxis multi-lenguaje, explorador de archivos SAF, gestión de proyectos ZIP, vista previa web y barra auxiliar de programación.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

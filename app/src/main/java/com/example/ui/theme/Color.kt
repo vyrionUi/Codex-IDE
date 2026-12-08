@@ -1,0 +1,48 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// CodeX IDE Dark Professional Palette (VS Code-inspired, original CodeX identity)
+val CodexDarkBg = Color(0xFF111318)
+val CodexDarkPanel = Color(0xFF191C23)
+val CodexDarkPanelSecondary = Color(0xFF20242D)
+val CodexDarkBorder = Color(0xFF303641)
+val CodexAccent = Color(0xFF4F8CFF)
+val CodexAccentMuted = Color(0xFF2B4C8C)
+val CodexDarkTextPrimary = Color(0xFFF1F3F8)
+val CodexDarkTextSecondary = Color(0xFF9BA4B4)
+
+// CodeX IDE Light Professional Palette
+val CodexLightBg = Color(0xFFF6F8FB)
+val CodexLightPanel = Color(0xFFFFFFFF)
+val CodexLightPanelSecondary = Color(0xFFEBEEF5)
+val CodexLightBorder = Color(0xFFD5DCE8)
+val CodexLightAccent = Color(0xFF2E6CE6)
+val CodexLightTextPrimary = Color(0xFF161A22)
+val CodexLightTextSecondary = Color(0xFF566074)
+
+// Semantic Status Colors (discreet, high-contrast)
+val CodexSuccess = Color(0xFF3FB950)
+val CodexSuccessDark = Color(0xFF238636)
+val CodexWarning = Color(0xFFD29922)
+val CodexError = Color(0xFFF85149)
+val CodexInfo = Color(0xFF58A6FF)
+
+// Language Badge Accents (for file explorer & tabs)
+val BadgeHtml = Color(0xFFE34F26)
+val BadgeCss = Color(0xFF2965F1)
+val BadgeJs = Color(0xFFF0DB4F)
+val BadgeTs = Color(0xFF3178C6)
+val BadgeJson = Color(0xFFA3B8CC)
+val BadgeXml = Color(0xFFEA7600)
+val BadgeKotlin = Color(0xFF7F52FF)
+val BadgeJava = Color(0xFFE76F00)
+val BadgePython = Color(0xFF3776AB)
+val BadgeC = Color(0xFF659BD3)
+val BadgeCpp = Color(0xFF00599C)
+val BadgeSql = Color(0xFF00758F)
+val BadgeMarkdown = Color(0xFF8B949E)
+val BadgeYaml = Color(0xFFCB171E)
+val BadgePhp = Color(0xFF777BB4)
+val BadgeLua = Color(0xFF4A6CF7)
+val BadgeLuau = Color(0xFF00A2FF)
