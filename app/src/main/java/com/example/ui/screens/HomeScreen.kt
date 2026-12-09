@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -70,7 +71,8 @@ fun HomeScreen(
     onSelectRecentFile: (PersistedTabRef) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenServers: () -> Unit = {}
 ) {
     val colors = LocalCodeXColors.current
     val dateFmt = androidx.compose.runtime.remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
@@ -95,6 +97,21 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Acceso a la pestaña «Servidores» (hubs de Vyrion), arriba a la izquierda.
+                    OutlinedButton(
+                        onClick = onOpenServers,
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF48CAE4)),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                        modifier = Modifier.size(44.dp).testTag("home_servers_btn")
+                    ) {
+                        Icon(
+                            Icons.Filled.Dns,
+                            contentDescription = "Servidores",
+                            tint = androidx.compose.ui.graphics.Color(0xFF48CAE4),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                     CodeXLogo(size = 40.dp, accentColor = colors.accent, foregroundColor = colors.textPrimary)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

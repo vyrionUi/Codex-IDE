@@ -67,6 +67,9 @@ sealed interface HubEvent {
 
 class VyrionAuthException(message: String) : Exception(message)
 
+/** La operación (borrar / proteger) necesita el modo administrador del IDE. */
+class VyrionElevationRequiredException(message: String) : Exception(message)
+
 class VyrionConflictException(
     val filename: String,
     val serverVersion: Long,
@@ -99,7 +102,8 @@ private fun parseObject(text: String): JsonObject? =
 
 /**
  * Cliente HTTP del backend Vyrion (sin dependencias nuevas: HttpURLConnection).
- * Autenticación: el token de admin se cambia por una sesión de 30 min (Bearer) que se renueva sola.
+ * Autenticación: el token de CodeX IDE (VYRION_IDE_TOKEN del backend, NO el de admin) se cambia en
+ * /api/ide/login por una sesión Bearer de vida corta con permisos limitados que se renueva sola.
  */
 class VyrionHubClient(
     private val baseUrl: String,
@@ -110,9 +114,22 @@ class VyrionHubClient(
     @Volatile private var sessionToken: String? = null
     private val loginMutex = Mutex()
 
+    /** Token de elevación (modo administrador del IDE): solo en memoria, nunca se guarda. */
+    @Volatile private var elevatedToken: String? = null
+    @Volatile var elevatedUntil: Long = 0L
+        private set
+
+    val isElevated: Boolean get() = elevatedToken != null && System.currentTimeMillis() < elevatedUntil
+
     private data class Raw(val code: Int, val body: String, val setCookies: List<String> = emptyList())
 
-    private fun rawRequest(method: String, path: String, body: String?, bearer: String?): Raw {
+    private fun rawRequest(
+        method: String,
+        path: String,
+        body: String?,
+        bearer: String?,
+        extraHeaders: Map<String, String> = emptyMap()
+    ): Raw {
         val conn = URL(baseUrl + path).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method
@@ -120,6 +137,7 @@ class VyrionHubClient(
             conn.readTimeout = 25_000
             conn.setRequestProperty("Accept", "application/json")
             if (bearer != null) conn.setRequestProperty("Authorization", "Bearer $bearer")
+            for ((k, v) in extraHeaders) conn.setRequestProperty(k, v)
             if (body != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -143,28 +161,22 @@ class VyrionHubClient(
 
     private fun doLogin() {
         val payload = buildJsonObject { put("token", adminToken) }.toString()
-        val r = rawRequest("POST", "/api/admin/login", payload, null)
+        val r = rawRequest("POST", "/api/ide/login", payload, null)
         val json = parseObject(r.body)
         val serverMsg = json?.str("error")
         when {
             r.code == 200 && json?.bool("success") == true -> {
-                // Preferimos el token del JSON; si el backend solo lo envía en la cookie de sesión
-                // (HttpOnly), se toma de ahí: el servidor acepta el mismo valor como Bearer.
-                val fromCookie = r.setCookies.firstNotNullOfOrNull { c ->
-                    val pair = c.substringBefore(';').trim()
-                    if (pair.startsWith("vyrion_admin_session=")) {
-                        runCatching { java.net.URLDecoder.decode(pair.substringAfter('='), "UTF-8") }
-                            .getOrNull()?.takeIf { it.isNotBlank() }
-                    } else null
-                }
-                sessionToken = json.str("sessionToken") ?: fromCookie
+                elevatedToken = null // la elevación va ligada a la sesión anterior
+                sessionToken = json.str("sessionToken")
                     ?: throw VyrionAuthException(
-                        "El servidor aceptó el token pero no devolvió sesión (ni en el JSON ni en cookie). " +
-                            "Campos recibidos: ${json.keys.joinToString()}. ¿Está desplegada la versión actual del backend?"
+                        "El servidor aceptó el token pero no devolvió sesión. " +
+                            "¿Está desplegada la versión del backend con acceso para CodeX IDE?"
                     )
             }
             r.code == 401 || r.code == 429 || r.code == 503 ->
                 throw VyrionAuthException(serverMsg ?: "No autorizado (HTTP ${r.code}).")
+            r.code == 404 ->
+                throw VyrionAuthException("El backend no tiene /api/ide/login: despliega la versión con acceso para CodeX IDE.")
             else -> throw IOException(serverMsg ?: "Login falló (HTTP ${r.code}).")
         }
     }
@@ -173,16 +185,86 @@ class VyrionHubClient(
         if (sessionToken == null) loginMutex.withLock { if (sessionToken == null) login() }
     }
 
-    private suspend fun call(method: String, path: String, body: String? = null): Raw {
+    private suspend fun call(method: String, path: String, body: String? = null, elevated: Boolean = false): Raw {
+        if (elevated && !isElevated) throw VyrionElevationRequiredException("Esta operación requiere el modo administrador.")
         ensureSession()
         val used = sessionToken
-        var r = withContext(Dispatchers.IO) { rawRequest(method, path, body, used) }
+        fun headers(): Map<String, String> =
+            if (elevated) mapOf("X-Vyrion-Elevated" to (elevatedToken ?: "")) else emptyMap()
+        var r = withContext(Dispatchers.IO) { rawRequest(method, path, body, used, headers()) }
         if (r.code == 401) {
             loginMutex.withLock { if (sessionToken == used) login() }
             val renewed = sessionToken
-            r = withContext(Dispatchers.IO) { rawRequest(method, path, body, renewed) }
+            // La elevación está ligada a la sesión anterior: tras renovarla hay que pedirla de nuevo.
+            if (elevated) {
+                elevatedToken = null
+                throw VyrionElevationRequiredException("La sesión se renovó: vuelve a activar el modo administrador.")
+            }
+            r = withContext(Dispatchers.IO) { rawRequest(method, path, body, renewed, headers()) }
+        }
+        if (elevated && r.code == 403 && parseObject(r.body)?.str("code") == "elevation_required") {
+            elevatedToken = null
+            throw VyrionElevationRequiredException("El modo administrador caducó: vuelve a activarlo.")
         }
         return r
+    }
+
+    fun dropElevation() {
+        elevatedToken = null
+        elevatedUntil = 0L
+    }
+
+    /** Activa el modo administrador del IDE (VYRION_IDE_ADMIN_TOKEN). Dura unos minutos. */
+    suspend fun elevate(adminIdeToken: String) {
+        val payload = buildJsonObject { put("token", adminIdeToken) }.toString()
+        val r = call("POST", "/api/ide/elevate", payload)
+        val json = parseObject(r.body)
+        when {
+            r.code == 200 && json?.bool("success") == true -> {
+                elevatedToken = json.str("elevatedToken") ?: throw IOException("El servidor no devolvió token de elevación.")
+                elevatedUntil = json.num("expiresAt") ?: (System.currentTimeMillis() + 5 * 60_000L)
+            }
+            r.code == 401 || r.code == 429 || r.code == 503 ->
+                throw VyrionAuthException(json?.str("error") ?: "No autorizado (HTTP ${r.code}).")
+            r.code == 404 || r.code == 403 ->
+                throw VyrionAuthException("El backend no admite el modo administrador del IDE: despliega la versión nueva.")
+            else -> throw failure(r)
+        }
+    }
+
+    /** Publica un hub nuevo. Falla si el nombre ya existe o es de solo lectura. */
+    suspend fun createHub(filename: String, content: String): HubMeta? {
+        val payload = buildJsonObject {
+            put("filename", filename)
+            put("content", content)
+            put("clientId", clientId)
+            put("clientName", clientName)
+        }.toString()
+        val r = call("POST", "/api/hubs/create", payload)
+        val json = parseObject(r.body)
+        if (r.code != 200 || json?.bool("success") != true) {
+            throw IOException(json?.str("message") ?: json?.str("error") ?: "HTTP ${r.code}")
+        }
+        return parseMeta(json["meta"].obj())
+    }
+
+    /** Elimina un hub de forma DEFINITIVA (también en Firestore). Requiere modo administrador. */
+    suspend fun deleteHub(filename: String) {
+        val r = call("POST", "/api/hubs/delete", buildJsonObject { put("filename", filename) }.toString(), elevated = true)
+        val json = parseObject(r.body)
+        if (r.code != 200 || json?.bool("success") != true) {
+            throw IOException(json?.str("message") ?: json?.str("error") ?: "HTTP ${r.code}")
+        }
+    }
+
+    /** Activa o quita la protección de un hub. Requiere modo administrador. */
+    suspend fun setProtected(filename: String, protect: Boolean) {
+        val path = if (protect) "/api/hubs/protect" else "/api/hubs/unprotect"
+        val r = call("POST", path, buildJsonObject { put("filename", filename) }.toString(), elevated = true)
+        val json = parseObject(r.body)
+        if (r.code != 200 || json?.bool("success") != true) {
+            throw IOException(json?.str("message") ?: json?.str("error") ?: "HTTP ${r.code}")
+        }
     }
 
     private fun failure(r: Raw): IOException {
@@ -321,13 +403,13 @@ class VyrionHubClient(
     }
 }
 
-/** Valida y normaliza la URL. Solo HTTPS: el token de admin no debe viajar en claro. */
+/** Valida y normaliza la URL. Solo HTTPS: el token de acceso no debe viajar en claro. */
 fun normalizeVyrionUrl(raw: String): Result<String> = runCatching {
     var url = raw.trim().trimEnd('/')
     require(url.isNotEmpty()) { "Escribe la URL del backend." }
     if (!url.contains("://")) url = "https://$url"
     require(url.startsWith("https://", ignoreCase = true)) {
-        "Solo se permite HTTPS (el token de admin no debe enviarse sin cifrar)."
+        "Solo se permite HTTPS (el token de acceso no debe enviarse sin cifrar)."
     }
     val parsed = URL(url)
     require(!parsed.host.isNullOrBlank()) { "URL no válida." }

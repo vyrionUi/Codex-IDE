@@ -444,4 +444,5 @@ sealed interface IdeRoute {
     @Serializable data object Console : IdeRoute
     @Serializable data object Settings : IdeRoute
     @Serializable data object About : IdeRoute
+    @Serializable data object Servers : IdeRoute
 }

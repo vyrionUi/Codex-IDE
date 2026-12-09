@@ -33,11 +33,13 @@ import com.example.preferences.PreferencesRepository
 import com.example.services.CodeFormatter
 import com.example.services.CodeValidator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withTimeoutOrNull
 import com.example.vyrion.HubEvent
 import com.example.vyrion.VyrionConflictException
+import com.example.vyrion.VyrionElevationRequiredException
 import com.example.vyrion.VyrionConnection
 import com.example.vyrion.VyrionState
 import com.example.vyrion.VyrionUri
@@ -67,6 +69,14 @@ data class VyrionConflict(
     val serverContent: String,
     val message: String
 )
+
+/** Resultado de una operación administrativa sobre un hub remoto. */
+sealed interface VyrionAdminResult {
+    data class Ok(val message: String) : VyrionAdminResult
+    /** Hay que activar el modo administrador del IDE y reintentar. */
+    data object NeedsElevation : VyrionAdminResult
+    data class Failed(val message: String) : VyrionAdminResult
+}
 
 data class IdeUiState(
     val projects: List<ProjectInfo> = emptyList(),
@@ -127,6 +137,8 @@ class IdeViewModel(
     private val vyrion: VyrionConnection = vyrionFactory(viewModelScope)
     val vyrionState: StateFlow<VyrionState> get() = vyrion.state
     private val vyrionForeground = MutableStateFlow(true)
+    /** Se completa cuando termina la restauración inicial de proyectos y pestañas. */
+    private val bootstrapDone = kotlinx.coroutines.CompletableDeferred<Unit>()
     private val _vyrionConflict = MutableStateFlow<VyrionConflict?>(null)
     val vyrionConflict: StateFlow<VyrionConflict?> = _vyrionConflict.asStateFlow()
 
@@ -359,6 +371,8 @@ class IdeViewModel(
             }
 
             logConsole(ConsoleLevel.INFO, "CodeX", "Entorno CodeX IDE listo (${allProjects.size} proyecto(s)).")
+
+            bootstrapDone.complete(Unit)
 
             // Reconexión automática con Vyrion (en segundo plano, sin retrasar la interfaz).
             if (!vyrion.state.value.isConnected) vyrion.autoConnectIfSaved()
@@ -1612,6 +1626,132 @@ class IdeViewModel(
 
     fun dismissVyrionConflict() {
         _vyrionConflict.value = null
+    }
+
+    // ---- Pantalla «Servidores»: publicar, borrar y proteger hubs ----------------------------------
+
+    private fun runVyrionAdmin(
+        okMessage: String,
+        onResult: (VyrionAdminResult) -> Unit,
+        block: suspend () -> Result<Unit>
+    ) {
+        viewModelScope.launch {
+            val result = block().fold(
+                onSuccess = { VyrionAdminResult.Ok(okMessage) },
+                onFailure = { err ->
+                    if (err is VyrionElevationRequiredException) VyrionAdminResult.NeedsElevation
+                    else VyrionAdminResult.Failed(err.message ?: "Error desconocido")
+                }
+            )
+            when (result) {
+                is VyrionAdminResult.Ok -> _statusMessages.emit(result.message)
+                is VyrionAdminResult.Failed -> _statusMessages.emit("Vyrion: ${result.message}")
+                VyrionAdminResult.NeedsElevation -> Unit
+            }
+            onResult(result)
+        }
+    }
+
+    fun vyrionCreateHub(name: String, content: String, onResult: (VyrionAdminResult) -> Unit) =
+        runVyrionAdmin("Hub publicado: $name", onResult) { vyrion.createHub(name, content) }
+
+    fun vyrionDeleteHub(name: String, onResult: (VyrionAdminResult) -> Unit) =
+        runVyrionAdmin("Hub eliminado: $name", onResult) {
+            val result = vyrion.deleteHub(name)
+            if (result.isSuccess) closeTab(VyrionUri.forHub(name))
+            result
+        }
+
+    fun vyrionSetProtected(name: String, protect: Boolean, onResult: (VyrionAdminResult) -> Unit) =
+        runVyrionAdmin(if (protect) "Protección activada: $name" else "Protección quitada: $name", onResult) {
+            vyrion.setProtected(name, protect)
+        }
+
+    fun vyrionElevate(token: String, onResult: (VyrionAdminResult) -> Unit) =
+        runVyrionAdmin("Modo administrador activado", onResult) { vyrion.elevate(token) }
+
+    fun vyrionLeaveElevation() = vyrion.leaveElevation()
+
+    fun vyrionRefresh() {
+        viewModelScope.launch { vyrion.refreshList() }
+    }
+
+    /** Lee un archivo del teléfono (para publicarlo como hub). Devuelve nombre y texto, o null si falla. */
+    fun readTextFile(uri: Uri, onResult: (name: String?, text: String?) -> Unit) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val name = displayNameOf(uri)
+                    val bytes = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("No se pudo abrir el archivo.")
+                    name to String(bytes, Charsets.UTF_8)
+                }.getOrNull()
+            }
+            onResult(loaded?.first, loaded?.second)
+        }
+    }
+
+    /** Abre un hub remoto en el editor (conectando el explorador a los hubs si hace falta). */
+    fun openVyrionHub(filename: String, onOpened: () -> Unit = {}) {
+        viewModelScope.launch {
+            val active = _uiState.value.activeProject
+            if (active == null || !VyrionUri.isRemote(active.rootPathOrUri)) {
+                openProjectInternal(vyrionProject(), closeExistingTabs = false)
+            }
+            openFileInternal(
+                pathOrUri = VyrionUri.forHub(filename),
+                isSafUri = false,
+                fileName = filename,
+                jumpToLine = null,
+                jumpToCol = 1,
+                persistTabs = true
+            )
+            onOpened()
+        }
+    }
+
+    // ---- «Abrir con» desde otras apps (txt, lua, html…) -------------------------------------------
+
+    private val _openEditorRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    /** Se emite cuando otra app pide abrir un archivo: la UI debe mostrar el editor. */
+    val openEditorRequests: SharedFlow<Unit> = _openEditorRequests.asSharedFlow()
+
+    private fun displayNameOf(uri: Uri): String {
+        val app = getApplication<Application>()
+        val fromProvider = runCatching {
+            app.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null }
+        }.getOrNull()
+        return fromProvider ?: uri.lastPathSegment?.substringAfterLast('/') ?: "archivo.txt"
+    }
+
+    fun openExternalFile(uri: Uri) {
+        viewModelScope.launch {
+            // Esperar a que termine la restauración inicial para que no cambie la pestaña activa después.
+            withTimeoutOrNull(10_000L) { bootstrapDone.await() }
+            val app = getApplication<Application>()
+            val name = withContext(Dispatchers.IO) { displayNameOf(uri) }
+            if (uri.scheme == "content") {
+                // Si la app de origen ofrece permiso persistente, se conserva (para reabrir tras reiniciar).
+                runCatching {
+                    app.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                }
+            }
+            openFileInternal(
+                pathOrUri = if (uri.scheme == "file") (uri.path ?: uri.toString()) else uri.toString(),
+                isSafUri = uri.scheme != "file",
+                fileName = name,
+                jumpToLine = null,
+                jumpToCol = 1,
+                persistTabs = true
+            )
+            _openEditorRequests.emit(Unit)
+        }
     }
 
     private fun notifyError(prefix: String, error: Throwable) {

@@ -47,6 +47,8 @@ data class VyrionState(
     val hubs: List<HubMeta> = emptyList(),
     /** hub -> nombres de OTROS editores activos ahora mismo. */
     val otherEditors: Map<String, List<String>> = emptyMap(),
+    /** Hasta cuándo dura el modo administrador del IDE (0 = inactivo). */
+    val elevatedUntil: Long = 0L,
     val message: String? = null
 ) {
     val isConnected: Boolean get() = status == VyrionStatus.CONNECTED || status == VyrionStatus.RECONNECTING
@@ -195,7 +197,7 @@ class VyrionConnection(
         if (forgetToken) store.forgetToken()
         _state.update {
             it.copy(
-                status = VyrionStatus.DISCONNECTED, hubs = emptyList(), otherEditors = emptyMap(),
+                status = VyrionStatus.DISCONNECTED, hubs = emptyList(), otherEditors = emptyMap(), elevatedUntil = 0L,
                 hasSavedToken = if (forgetToken) false else it.hasSavedToken, message = null
             )
         }
@@ -274,6 +276,38 @@ class VyrionConnection(
         val c = client ?: error("Vyrion no está conectado. Conéctalo en Ajustes.")
         val newVersion = c.saveHub(filename, content, baseVersions[filename], force = false)
         if (newVersion > 0) baseVersions[filename] = newVersion
+    }
+
+    // ---- Administración de hubs (publicar / borrar / proteger) ---------------------------------
+
+    private fun requireClient(): VyrionHubClient =
+        client ?: error("Vyrion no está conectado. Conéctalo en Ajustes.")
+
+    suspend fun createHub(filename: String, content: String): Result<Unit> = runCatching {
+        requireClient().createHub(filename, content)
+        refreshList()
+    }
+
+    suspend fun deleteHub(filename: String): Result<Unit> = runCatching {
+        requireClient().deleteHub(filename)
+        baseVersions.remove(filename)
+        refreshList()
+    }
+
+    suspend fun setProtected(filename: String, protect: Boolean): Result<Unit> = runCatching {
+        requireClient().setProtected(filename, protect)
+        refreshList()
+    }
+
+    suspend fun elevate(adminIdeToken: String): Result<Unit> = runCatching {
+        val c = requireClient()
+        c.elevate(adminIdeToken.trim())
+        _state.update { it.copy(elevatedUntil = c.elevatedUntil) }
+    }
+
+    fun leaveElevation() {
+        client?.dropElevation()
+        _state.update { it.copy(elevatedUntil = 0L) }
     }
 
     /** Sobrescribe lo que haya en el servidor (tras confirmar un conflicto). */

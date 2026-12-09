@@ -1,11 +1,14 @@
 package com.example
 
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -64,6 +67,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.discord.DiscordSdkBootstrap
 import com.example.model.IdeRoute
+import com.example.ui.screens.ServersScreen
 import com.example.model.ProjectInfo
 import com.example.ui.components.CodeXLogo
 import com.example.ui.screens.AboutScreen
@@ -94,9 +98,36 @@ private val PrimaryNavItems = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    private val ideViewModel: IdeViewModel by viewModels()
+
+    /** «Abrir con» / «Compartir» desde otras apps: abre el archivo recibido en el editor. */
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val uri: Uri? = when (intent.action) {
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data
+            Intent.ACTION_SEND ->
+                if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+            else -> null
+        }
+        if (uri != null) ideViewModel.openExternalFile(uri)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Solo en un arranque nuevo: al rotar la pantalla el mismo intent no debe reabrir el archivo.
+        if (savedInstanceState == null) handleIncomingIntent(intent)
         DiscordSdkBootstrap.attachActivity(this)
         enableEdgeToEdge()
         setContent {
@@ -191,6 +222,11 @@ fun CodeXIdeApp(
         viewModel.statusMessages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
+    }
+
+    // Otra app pidió abrir un archivo («Abrir con» / «Compartir»): mostrar el editor.
+    LaunchedEffect(Unit) {
+        viewModel.openEditorRequests.collect { navigateTopLevel(IdeRoute.Editor) }
     }
 
     CodeXTheme(themeMode = preferences.themeMode) {
@@ -296,7 +332,8 @@ fun CodeXIdeApp(
                                 navigateTopLevel(IdeRoute.Editor)
                             },
                             onOpenSettings = { navigateTopLevel(IdeRoute.Settings) },
-                            onOpenAbout = { navController.navigate(IdeRoute.About) { launchSingleTop = true } }
+                            onOpenAbout = { navController.navigate(IdeRoute.About) { launchSingleTop = true } },
+                            onOpenServers = { navController.navigate(IdeRoute.Servers) { launchSingleTop = true } }
                         )
                     }
 
@@ -435,6 +472,24 @@ fun CodeXIdeApp(
                             onVyrionOpenHubs = {
                                 viewModel.openVyrionHubs { navigateTopLevel(IdeRoute.Editor) }
                             }
+                        )
+                    }
+
+                    composable<IdeRoute.Servers> {
+                        ServersScreen(
+                            state = vyrionState,
+                            onBack = { navController.popBackStack() },
+                            onOpenSettings = { navigateTopLevel(IdeRoute.Settings) },
+                            onRefresh = viewModel::vyrionRefresh,
+                            onOpenHub = { name ->
+                                viewModel.openVyrionHub(name) { navigateTopLevel(IdeRoute.Editor) }
+                            },
+                            onCreate = viewModel::vyrionCreateHub,
+                            onDelete = viewModel::vyrionDeleteHub,
+                            onSetProtected = viewModel::vyrionSetProtected,
+                            onElevate = viewModel::vyrionElevate,
+                            onLeaveElevation = viewModel::vyrionLeaveElevation,
+                            onReadFile = viewModel::readTextFile
                         )
                     }
 
