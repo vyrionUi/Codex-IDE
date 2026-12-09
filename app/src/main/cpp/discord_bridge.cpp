@@ -79,6 +79,7 @@ Java_com_example_discord_DiscordNativeBridge_nativeUpdate(
     if (!g_client) return JNI_FALSE;
     try {
         discordpp::Activity activity;
+        activity.SetName("CodeX IDE");
         activity.SetType(discordpp::ActivityTypes::Playing);
         if (details != nullptr) activity.SetDetails(BytesToString(env, details));
         if (state != nullptr) activity.SetState(BytesToString(env, state));
