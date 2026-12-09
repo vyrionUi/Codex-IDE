@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import java.security.KeyStore
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
@@ -42,6 +43,7 @@ class DiscordTokenStore(context: Context) {
 
     fun save(token: String) {
         runCatching { sp.edit().putString("refresh_enc", encrypt(token)).apply() }
+            .onFailure { Log.w("CodeXDiscord", "No se pudo guardar la sesión de Discord", it) }
     }
 
     fun load(): String? = sp.getString("refresh_enc", null)?.let { decrypt(it) }
@@ -104,6 +106,9 @@ class DiscordAccountManager(
     /** Al abrir la app: si hay una sesión guardada, la restaura sin abrir el navegador. */
     fun restore() {
         if (!tokens.has()) return
+        // No interrumpir un login en curso ni repetir si ya hay sesión.
+        val current = _state.value
+        if (current is DiscordAccountState.SigningIn || current is DiscordAccountState.SignedIn) return
         begin("Restaurando sesión…") {
             val saved = tokens.load()
             if (saved == null) {
@@ -177,10 +182,15 @@ class DiscordAccountManager(
             event.startsWith("user:") -> parseUser(event.removePrefix("user:"))?.let {
                 _state.value = DiscordAccountState.SignedIn(it)
             }
-            event.startsWith("error:refresh:") -> {
-                // Sesión guardada caducada o revocada: se descarta sin mostrar un error.
+            event.startsWith("error:refresh:invalid:") -> {
                 tokens.clear()
-                _state.value = DiscordAccountState.SignedOut
+                _state.value = DiscordAccountState.Error("La sesión de Discord caducó o fue revocada. Inicia sesión de nuevo.")
+            }
+            event.startsWith("error:refresh:transient:") -> {
+                // Se conserva el token: se reintentará al volver a abrir la app.
+                _state.value = DiscordAccountState.Error(
+                    "No se pudo restaurar la sesión de Discord (" + event.removePrefix("error:refresh:transient:") + "). Se reintentará."
+                )
             }
             event.startsWith("error:") -> {
                 // Un fallo de red con la sesión ya iniciada no debe cerrarla.

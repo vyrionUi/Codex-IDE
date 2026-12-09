@@ -110,7 +110,7 @@ class VyrionHubClient(
     @Volatile private var sessionToken: String? = null
     private val loginMutex = Mutex()
 
-    private data class Raw(val code: Int, val body: String)
+    private data class Raw(val code: Int, val body: String, val setCookies: List<String> = emptyList())
 
     private fun rawRequest(method: String, path: String, body: String?, bearer: String?): Raw {
         val conn = URL(baseUrl + path).openConnection() as HttpURLConnection
@@ -128,7 +128,10 @@ class VyrionHubClient(
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            return Raw(code, text)
+            val cookies = conn.headerFields.entries
+                .filter { it.key != null && it.key.equals("Set-Cookie", ignoreCase = true) }
+                .flatMap { it.value.orEmpty() }
+            return Raw(code, text, cookies)
         } finally {
             conn.disconnect()
         }
@@ -145,8 +148,20 @@ class VyrionHubClient(
         val serverMsg = json?.str("error")
         when {
             r.code == 200 && json?.bool("success") == true -> {
-                sessionToken = json.str("sessionToken")
-                    ?: throw VyrionAuthException("El servidor no devolvió token de sesión.")
+                // Preferimos el token del JSON; si el backend solo lo envía en la cookie de sesión
+                // (HttpOnly), se toma de ahí: el servidor acepta el mismo valor como Bearer.
+                val fromCookie = r.setCookies.firstNotNullOfOrNull { c ->
+                    val pair = c.substringBefore(';').trim()
+                    if (pair.startsWith("vyrion_admin_session=")) {
+                        runCatching { java.net.URLDecoder.decode(pair.substringAfter('='), "UTF-8") }
+                            .getOrNull()?.takeIf { it.isNotBlank() }
+                    } else null
+                }
+                sessionToken = json.str("sessionToken") ?: fromCookie
+                    ?: throw VyrionAuthException(
+                        "El servidor aceptó el token pero no devolvió sesión (ni en el JSON ni en cookie). " +
+                            "Campos recibidos: ${json.keys.joinToString()}. ¿Está desplegada la versión actual del backend?"
+                    )
             }
             r.code == 401 || r.code == 429 || r.code == 503 ->
                 throw VyrionAuthException(serverMsg ?: "No autorizado (HTTP ${r.code}).")

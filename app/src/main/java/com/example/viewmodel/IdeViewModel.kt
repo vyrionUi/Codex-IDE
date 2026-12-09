@@ -819,6 +819,7 @@ class IdeViewModel(
 
     fun onAppForegrounded() {
         discordPresence.setForeground(true)
+        discordAccount.restore()
         vyrionForeground.value = true
     }
 

@@ -266,8 +266,12 @@ Java_com_example_discord_DiscordNativeBridge_nativeLoginWithRefresh(JNIEnv* env,
             [](discordpp::ClientResult r, std::string accessToken, std::string newRefreshToken,
                discordpp::AuthorizationTokenType, int32_t, std::string) {
                 if (!r.Successful()) {
-                    // El token guardado ya no vale (revocado o caducado): Kotlin lo descarta.
-                    PushAuth("error:refresh:" + r.Error());
+                    // 400/401: el token guardado ya no vale (revocado o caducado) y Kotlin lo descarta.
+                    // Cualquier otro fallo (sin red, servidor caído…) es transitorio: se conserva.
+                    const int status = static_cast<int>(r.Status());
+                    const bool invalid = (status == 400 || status == 401);
+                    PushAuth(std::string(invalid ? "error:refresh:invalid:" : "error:refresh:transient:") +
+                             r.Error() + " [http " + std::to_string(status) + "]");
                     return;
                 }
                 if (!newRefreshToken.empty()) PushAuth("refresh:" + newRefreshToken);
