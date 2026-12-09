@@ -91,6 +91,7 @@ fun SoraEditorView(
                 props.autoIndent = true
                 props.deleteEmptyLineFast = false
                 props.useICULibToSelectWords = true
+                props.clipboardTextLengthLimit = Int.MAX_VALUE
                 getComponent(EditorAutoCompletion::class.java).isEnabled = true
 
                 subscribeEvent(ContentChangeEvent::class.java) { _, _ ->

@@ -673,7 +673,7 @@ private fun VyrionSection(
             OutlinedTextField(
                 value = token,
                 onValueChange = { token = it },
-                label = { Text(if (state.hasSavedToken) "Token de admin (vacío = usar el guardado)" else "Token de admin (VYRION_ADMIN_TOKEN)") },
+                label = { Text(if (state.hasSavedToken) "Token de CodeX IDE (vacío = usar el guardado)" else "Token de CodeX IDE (VYRION_IDE_TOKEN)") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),

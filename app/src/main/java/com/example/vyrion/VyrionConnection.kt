@@ -165,7 +165,7 @@ class VyrionConnection(
         }
         val effectiveToken = token.ifBlank { withContext(Dispatchers.IO) { store.token() }.orEmpty() }
         if (effectiveToken.isBlank()) {
-            val err = IllegalArgumentException("Escribe el token de administrador.")
+            val err = IllegalArgumentException("Escribe el token de CodeX IDE (VYRION_IDE_TOKEN).")
             _state.update { it.copy(status = VyrionStatus.ERROR, message = err.message) }
             return Result.failure(err)
         }
