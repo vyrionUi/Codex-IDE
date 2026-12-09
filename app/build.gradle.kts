@@ -72,7 +72,7 @@ android {
   // Firma configurable por variables de entorno (GitHub Actions / local).
   // - release: solo se firma si existen KEYSTORE_PATH (o my-upload-key.jks), STORE_PASSWORD y KEY_PASSWORD.
   // - debug: usa debug.keystore si existe; si no, el keystore debug por defecto de Android.
-  val releaseKeystore = file(System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks")
+  val releaseKeystore = file(System.getenv("KEYSTORE_PATH")?.takeIf { it.isNotBlank() } ?: "${rootDir}/my-upload-key.jks")
   val canSignRelease =
     releaseKeystore.exists() &&
       !System.getenv("STORE_PASSWORD").isNullOrEmpty() &&
@@ -98,11 +98,15 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // R8 + recorte de recursos: el release es MUCHO más rápido que el debug (sobre todo Compose en gama baja).
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      if (canSignRelease) {
-        signingConfig = signingConfigs.getByName("release")
-      }
+      // Sin keystore propio, se firma con la clave debug para que el APK se pueda instalar igualmente.
+      signingConfig =
+        if (canSignRelease) signingConfigs.getByName("release")
+        else if (file("${rootDir}/debug.keystore").exists()) signingConfigs.getByName("debugConfig")
+        else signingConfigs.getByName("debug")
     }
     debug {
       signingConfig =
