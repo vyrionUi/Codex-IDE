@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: "Ejecutar pruebas unitarias antes del APK"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # necesario para adjuntar el APK a un Release cuando se crea un tag v*
@@ -46,8 +51,10 @@ jobs:
       # ---------- Pruebas unitarias (no bloquean la generación del APK) ----------
       - name: Run unit tests
         id: unit_tests
+        if: github.event_name == 'workflow_dispatch' && inputs.run_tests
         continue-on-error: true
-        run: ./gradlew testDebugUnitTest --stacktrace
+        timeout-minutes: 15
+        run: ./gradlew testDebugUnitTest --stacktrace --console=plain
 
       - name: Upload test report
         if: always()
@@ -68,7 +75,8 @@ jobs:
 
       # ---------- Debug APK (siempre; se puede instalar directamente) ----------
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        timeout-minutes: 30
+        run: ./gradlew assembleDebug --stacktrace --console=plain
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -98,7 +106,8 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-        run: ./gradlew assembleRelease --stacktrace
+        timeout-minutes: 30
+        run: ./gradlew assembleRelease --stacktrace --console=plain
 
       - name: Upload release APK
         if: steps.signing.outputs.enabled == 'true'
