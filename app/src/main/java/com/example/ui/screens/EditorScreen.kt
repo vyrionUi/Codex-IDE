@@ -127,6 +127,7 @@ fun EditorScreen(
     onToggleLineNumbers: () -> Unit,
     onOpenProjects: () -> Unit,
     discordStatus: com.example.discord.DiscordPresenceStatus = com.example.discord.DiscordPresenceStatus.Disabled,
+    discordAccount: com.example.discord.DiscordAccountState = com.example.discord.DiscordAccountState.SignedOut,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCodeXColors.current
@@ -194,7 +195,8 @@ fun EditorScreen(
             onRefresh = onRefreshExplorer,
             onOpenSafFolder = onOpenSafFolder,
             onImportFile = onImportFile,
-            discordStatus = discordStatus
+            discordStatus = discordStatus,
+            discordAccount = discordAccount
         )
     }
 

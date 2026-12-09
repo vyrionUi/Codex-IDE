@@ -77,3 +77,18 @@ público. Si tu repositorio es privado y te lo permiten, borra la línea `app/li
 
 Por defecto se compila solo `arm64-v8a`; para más ABIs: `-PdiscordAbis=arm64-v8a,x86_64`
 (deben existir en el AAR).
+
+
+## Inicio de sesión con Discord (nombre de usuario y perfil)
+
+Ajustes → **Discord Integration** → **Iniciar sesión con Discord**. Tras autorizar en el navegador, la app
+muestra tu **avatar, nombre y @usuario** en Ajustes y en el panel del explorador del editor.
+
+- OAuth2 con PKCE como **cliente público** (sin Client Secret en la app). Permisos pedidos: `openid sdk.social_layer_presence`.
+- El *refresh token* se guarda cifrado con el Android Keystore y fuera de las copias de seguridad; al abrir la app la sesión
+  se restaura sola. **Cerrar sesión** borra el token guardado.
+- Developer Portal → OAuth2: activa **Public Client** y registra el redirect `discord-<APPLICATION_ID>:/authorize/callback`
+  (el manifest lo toma de `DISCORD_APPLICATION_ID` mediante el placeholder `discordRedirectScheme`).
+
+> Estado: escrito contra las cabeceras del SDK incluido en `app/libs/discord_partner_sdk.aar`, pero **sin compilar ni probar en
+> un teléfono**. Si falla el build, el log de GitHub Actions dirá qué línea de `discord_bridge.cpp` ajustar.

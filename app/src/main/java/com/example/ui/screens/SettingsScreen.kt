@@ -45,7 +45,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.discord.DiscordAccountState
 import com.example.discord.DiscordPresenceStatus
+import com.example.ui.components.toDiscordProfile
 import com.example.discord.EditorSnapshot
 import com.example.discord.PresenceActivityBuilder
 import com.example.discord.discordSettings
@@ -89,6 +91,9 @@ fun SettingsScreen(
     onSetHighlightColorHex: (String) -> Unit,
     modifier: Modifier = Modifier,
     discordStatus: DiscordPresenceStatus = DiscordPresenceStatus.Disabled,
+    discordAccount: DiscordAccountState = DiscordAccountState.SignedOut,
+    onDiscordSignIn: () -> Unit = {},
+    onDiscordSignOut: () -> Unit = {},
     onSetDiscordEnabled: (Boolean) -> Unit = {},
     onSetDiscordShowProject: (Boolean) -> Unit = {},
     onSetDiscordShowLanguage: (Boolean) -> Unit = {},
@@ -338,6 +343,9 @@ fun SettingsScreen(
                 DiscordIntegrationSection(
                     preferences = preferences,
                     status = discordStatus,
+                    account = discordAccount,
+                    onSignIn = onDiscordSignIn,
+                    onSignOut = onDiscordSignOut,
                     onSetEnabled = onSetDiscordEnabled,
                     onSetShowProject = onSetDiscordShowProject,
                     onSetShowLanguage = onSetDiscordShowLanguage,
@@ -353,6 +361,9 @@ fun SettingsScreen(
 private fun DiscordIntegrationSection(
     preferences: IdePreferences,
     status: DiscordPresenceStatus,
+    account: DiscordAccountState,
+    onSignIn: () -> Unit,
+    onSignOut: () -> Unit,
     onSetEnabled: (Boolean) -> Unit,
     onSetShowProject: (Boolean) -> Unit,
     onSetShowLanguage: (Boolean) -> Unit,
@@ -398,16 +409,45 @@ private fun DiscordIntegrationSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            DiscordAvatar(size = 48.dp)
+            val profile = account.toDiscordProfile()
+            DiscordAvatar(size = 48.dp, avatarUrl = profile.avatarUrl)
             Column(modifier = Modifier.weight(1f)) {
-                Text("Discord", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = if (status == DiscordPresenceStatus.Connected) "Usa la sesión de la app de Discord"
-                    else discordStatusLabel(status),
+                    profile.displayName ?: "Discord",
+                    color = colors.textPrimary,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = when (account) {
+                        is DiscordAccountState.SignedIn -> profile.handle ?: ""
+                        is DiscordAccountState.SigningIn -> account.step
+                        is DiscordAccountState.Error -> "Error: " + account.message
+                        DiscordAccountState.SignedOut ->
+                            if (status == DiscordPresenceStatus.Connected) "Usa la sesión de la app de Discord"
+                            else discordStatusLabel(status)
+                    },
                     color = colors.textSecondary,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("setting_discord_account")
                 )
             }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        when (account) {
+            is DiscordAccountState.SignedIn -> OutlinedButton(
+                onClick = onSignOut,
+                modifier = Modifier.fillMaxWidth().testTag("setting_discord_signout")
+            ) { Text("Cerrar sesión de Discord") }
+            is DiscordAccountState.SigningIn -> Button(
+                onClick = {},
+                enabled = false,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(account.step) }
+            else -> Button(
+                onClick = onSignIn,
+                modifier = Modifier.fillMaxWidth().testTag("setting_discord_signin")
+            ) { Text("Iniciar sesión con Discord") }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

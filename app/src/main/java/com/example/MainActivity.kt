@@ -115,6 +115,7 @@ fun CodeXIdeApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val discordStatus by viewModel.discordStatus.collectAsStateWithLifecycle()
+    val discordAccount by viewModel.discordAccountState.collectAsStateWithLifecycle()
     val vyrionState by viewModel.vyrionState.collectAsStateWithLifecycle()
     val vyrionConflict by viewModel.vyrionConflict.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -371,7 +372,8 @@ fun CodeXIdeApp(
                             onToggleWordWrap = { viewModel.setWordWrap(!preferences.wordWrap) },
                             onToggleLineNumbers = { viewModel.setShowLineNumbers(!preferences.showLineNumbers) },
                             onOpenProjects = { navigateTopLevel(IdeRoute.Projects) },
-                            discordStatus = discordStatus
+                            discordStatus = discordStatus,
+                            discordAccount = discordAccount
                         )
                     }
 
@@ -419,6 +421,9 @@ fun CodeXIdeApp(
                             onSetCodingKeyboardBar = viewModel::setShowCodingKeyboardBar,
                             onSetHighlightColorHex = viewModel::setHighlightColorHex,
                             discordStatus = discordStatus,
+                            discordAccount = discordAccount,
+                            onDiscordSignIn = viewModel::signInDiscord,
+                            onDiscordSignOut = viewModel::signOutDiscord,
                             onSetDiscordEnabled = viewModel::setDiscordPresenceEnabled,
                             onSetDiscordShowProject = viewModel::setDiscordShowProjectName,
                             onSetDiscordShowLanguage = viewModel::setDiscordShowLanguage,

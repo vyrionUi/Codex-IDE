@@ -41,6 +41,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Redirect del inicio de sesión con Discord (OAuth). El AAR del SDK ya declara esta
+            actividad; aquí solo se añade el esquema discord-<APPLICATION_ID>:/authorize/callback,
+            que debe coincidir con el redirect registrado en Developer Portal → OAuth2.
+        -->
+        <activity
+            android:name="com.discord.socialsdk.AuthenticationActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${discordRedirectScheme}" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

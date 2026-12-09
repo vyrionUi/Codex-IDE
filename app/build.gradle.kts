@@ -47,6 +47,8 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     buildConfigField("String", "DISCORD_APPLICATION_ID", "\"$discordAppId\"")
+    // Esquema del redirect OAuth de Discord: discord-<APPLICATION_ID>
+    manifestPlaceholders["discordRedirectScheme"] = "discord-" + discordAppId.ifEmpty { "0" }
 
     if (hasDiscordSdk) {
       // Solo las ABIs indicadas (por defecto arm64-v8a); cámbialo con -PdiscordAbis=arm64-v8a,x86_64

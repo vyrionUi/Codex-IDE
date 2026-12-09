@@ -4,6 +4,8 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.discord.DiscordAccountManager
+import com.example.discord.DiscordAccountState
 import com.example.discord.DiscordPresenceFactory
 import com.example.discord.DiscordPresenceManager
 import com.example.discord.DiscordPresenceStatus
@@ -99,7 +101,8 @@ class IdeViewModel(
     presenceManagerFactory: (CoroutineScope) -> DiscordPresenceManager = {
         DiscordPresenceFactory.create(application, it)
     },
-    vyrionFactory: (CoroutineScope) -> VyrionConnection = { VyrionConnection(application, it) }
+    vyrionFactory: (CoroutineScope) -> VyrionConnection = { VyrionConnection(application, it) },
+    accountFactory: (CoroutineScope) -> DiscordAccountManager = { DiscordAccountManager(application, it) }
 ) : AndroidViewModel(application) {
 
     constructor(application: Application) : this(
@@ -113,6 +116,12 @@ class IdeViewModel(
     /** Discord Rich Presence: opcional; si Discord no está disponible la app funciona igual. */
     private val discordPresence: DiscordPresenceManager = presenceManagerFactory(viewModelScope)
     val discordStatus: StateFlow<DiscordPresenceStatus> get() = discordPresence.status
+
+    /** Cuenta de Discord (inicio de sesión OAuth): nombre de usuario, handle y avatar. */
+    private val discordAccount: DiscordAccountManager = accountFactory(viewModelScope)
+    val discordAccountState: StateFlow<DiscordAccountState> get() = discordAccount.state
+    fun signInDiscord() = discordAccount.signIn()
+    fun signOutDiscord() = discordAccount.signOut()
 
     /** Conexión con el backend Vyrion (hubs remotos en tiempo real). */
     private val vyrion: VyrionConnection = vyrionFactory(viewModelScope)
@@ -216,6 +225,7 @@ class IdeViewModel(
             }
         }
         fileStorage.remoteHubs = vyrion
+        discordAccount.restore()
         startVyrionCollectors()
         bootstrapWorkspace()
 

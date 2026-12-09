@@ -16,6 +16,15 @@ interface NativeBridge {
     /** Eventos pendientes de los callbacks del SDK: "ok" o "err:<mensaje>". */
     fun drainEvents(): List<String>
     fun clearAndDispose()
+
+    // Inicio de sesión con Discord (OAuth). Valores por defecto para que los falsos de las pruebas
+    // existentes sigan compilando sin implementarlos.
+    fun login(): Boolean = false
+    fun loginWithRefresh(refreshToken: String): Boolean = false
+    fun logout() {}
+
+    /** Eventos del login: state:*, refresh:<token>, user:<id> 0x1F <nombre> 0x1F <usuario> 0x1F <avatar>, error:<msg>. */
+    fun drainAuthEvents(): List<String> = emptyList()
 }
 
 /**
@@ -46,11 +55,34 @@ class DiscordNativeBridge : NativeBridge {
         if (nativeLoaded) nativeClearAndDispose()
     }
 
+    override fun login(): Boolean {
+        if (!nativeLoaded) return false
+        nativeLogin()
+        return true
+    }
+
+    override fun loginWithRefresh(refreshToken: String): Boolean {
+        if (!nativeLoaded) return false
+        nativeLoginWithRefresh(refreshToken.toByteArray(Charsets.UTF_8))
+        return true
+    }
+
+    override fun logout() {
+        if (nativeLoaded) nativeLogout()
+    }
+
+    override fun drainAuthEvents(): List<String> =
+        if (nativeLoaded) nativeDrainAuthEvents().map { String(it, Charsets.UTF_8) } else emptyList()
+
     private external fun nativeInit(applicationId: Long): Boolean
     private external fun nativeUpdate(details: ByteArray?, state: ByteArray?, startSec: Long): Boolean
     private external fun nativeRunCallbacks()
     private external fun nativeDrainEvents(): Array<String>
     private external fun nativeClearAndDispose()
+    private external fun nativeLogin()
+    private external fun nativeLoginWithRefresh(refreshToken: ByteArray)
+    private external fun nativeLogout()
+    private external fun nativeDrainAuthEvents(): Array<ByteArray>
 
     companion object {
         private val nativeLoaded: Boolean by lazy {
