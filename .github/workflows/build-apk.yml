@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 45
     env:
       VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: 1.0.${{ github.run_number }}
       # Application ID de Discord (público). Si defines la variable DISCORD_APPLICATION_ID en
       # Settings → Secrets and variables → Actions → Variables, tiene prioridad sobre este valor.
       # NUNCA pongas aquí el Client Secret.
