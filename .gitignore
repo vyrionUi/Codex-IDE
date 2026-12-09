@@ -31,5 +31,4 @@ build/
 .gradle/
 
 # SDK de Discord (descargado del Developer Portal; revisa sus términos antes de subirlo a un repo público)
-app/libs/*.aar
 local.properties
