@@ -1,0 +1,6 @@
+# Baseline Profile escrito a mano para CodeX IDE.
+# Marca el código de la app como "caliente" y de arranque para que ART lo compile
+# antes (androidx.profileinstaller lo aplica tras instalar). Si el build se queja
+# de este archivo, bórralo: la app funciona igual, solo arranca más lento la 1.ª vez.
+HSPLcom/example/**;->**(**)**
+Lcom/example/**;
