@@ -82,6 +82,7 @@ fun FileExplorerPanel(
     onRefresh: () -> Unit,
     onOpenSafFolder: () -> Unit,
     onImportFile: () -> Unit,
+    discordStatus: com.example.discord.DiscordPresenceStatus? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCodeXColors.current
@@ -271,6 +272,12 @@ fun FileExplorerPanel(
                     }
                 }
             }
+        }
+
+        // Perfil de Discord (solo icono, usuario y estado)
+        if (discordStatus != null) {
+            HorizontalDivider(color = colors.border, thickness = 1.dp)
+            DiscordProfileRow(status = discordStatus)
         }
 
         // Recent Files Collapsible Section

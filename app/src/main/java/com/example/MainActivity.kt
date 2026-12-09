@@ -370,7 +370,8 @@ fun CodeXIdeApp(
                             onSetTabWidth = viewModel::setTabWidth,
                             onToggleWordWrap = { viewModel.setWordWrap(!preferences.wordWrap) },
                             onToggleLineNumbers = { viewModel.setShowLineNumbers(!preferences.showLineNumbers) },
-                            onOpenProjects = { navigateTopLevel(IdeRoute.Projects) }
+                            onOpenProjects = { navigateTopLevel(IdeRoute.Projects) },
+                            discordStatus = discordStatus
                         )
                     }
 

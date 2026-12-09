@@ -46,6 +46,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.discord.DiscordPresenceStatus
+import com.example.discord.EditorSnapshot
+import com.example.discord.PresenceActivityBuilder
+import com.example.discord.discordSettings
+import com.example.ui.components.CodeXLogo
+import com.example.ui.components.DiscordAvatar
+import com.example.ui.components.DiscordStatusPill
 import com.example.model.AppThemeMode
 import com.example.model.EditorFontFamily
 import com.example.model.EditorThemePreset
@@ -329,49 +335,177 @@ fun SettingsScreen(
 
             // Discord Rich Presence
             item {
-                SettingsSection(title = "DISCORD RICH PRESENCE") {
-                    SettingSwitchRow(
-                        title = "Mostrar actividad en Discord",
-                        subtitle = "Requiere la app de Discord instalada y con sesión iniciada",
-                        checked = preferences.discordPresenceEnabled,
-                        testTag = "setting_discord_enabled",
-                        onCheckedChange = onSetDiscordEnabled
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Mostrar nombre del proyecto",
-                        subtitle = "Si lo desactivas, el nombre no se envía a Discord",
-                        checked = preferences.discordShowProjectName,
-                        testTag = "setting_discord_project",
-                        onCheckedChange = onSetDiscordShowProject
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Mostrar lenguaje",
-                        subtitle = "Por ejemplo: Kotlin, Lua o Python",
-                        checked = preferences.discordShowLanguage,
-                        testTag = "setting_discord_language",
-                        onCheckedChange = onSetDiscordShowLanguage
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Mostrar nombre del archivo",
-                        subtitle = "Solo el nombre, nunca rutas ni el contenido del código",
-                        checked = preferences.discordShowFileName,
-                        testTag = "setting_discord_file",
-                        onCheckedChange = onSetDiscordShowFileName
-                    )
-                    HorizontalDivider(color = colors.border)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Estado: " + discordStatusLabel(discordStatus),
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag("setting_discord_status")
-                    )
-                }
+                DiscordIntegrationSection(
+                    preferences = preferences,
+                    status = discordStatus,
+                    onSetEnabled = onSetDiscordEnabled,
+                    onSetShowProject = onSetDiscordShowProject,
+                    onSetShowLanguage = onSetDiscordShowLanguage,
+                    onSetShowFileName = onSetDiscordShowFileName
+                )
             }
         }
+    }
+}
+
+/** Sección "Discord Integration": estado, vista previa de lo que se comparte y privacidad. */
+@Composable
+private fun DiscordIntegrationSection(
+    preferences: IdePreferences,
+    status: DiscordPresenceStatus,
+    onSetEnabled: (Boolean) -> Unit,
+    onSetShowProject: (Boolean) -> Unit,
+    onSetShowLanguage: (Boolean) -> Unit,
+    onSetShowFileName: (Boolean) -> Unit
+) {
+    val colors = LocalCodeXColors.current
+    val shape = RoundedCornerShape(12.dp)
+    // Vista previa con datos de ejemplo, pasada por el MISMO filtro de privacidad que el envío real.
+    val preview = PresenceActivityBuilder.build(
+        snapshot = EditorSnapshot(projectName = "MiProyecto", fileName = "main.lua", languageName = "Lua"),
+        settings = preferences.discordSettings(),
+        startTimestampSec = 0L
+    )
+    val shared = status == DiscordPresenceStatus.Connected && preview != null
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.panel)
+            .border(1.dp, colors.border, shape)
+            .padding(14.dp)
+    ) {
+        // Cabecera: título + estado
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "DISCORD INTEGRATION",
+                color = colors.accent,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            DiscordStatusPill(status = status)
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Cuenta
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            DiscordAvatar(size = 48.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Discord", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = if (status == DiscordPresenceStatus.Connected) "Usa la sesión de la app de Discord"
+                    else discordStatusLabel(status),
+                    color = colors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = colors.border)
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Vista previa
+        Text("Vista previa de Rich Presence", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.panelSecondary)
+                .padding(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.panel),
+                    contentAlignment = Alignment.Center
+                ) { CodeXLogo(size = 30.dp) }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("CodeX IDE", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    if (preview == null) {
+                        Text("Actividad desactivada", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        preview.details?.let { Text(it, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall) }
+                        preview.state?.let { Text(it, color = colors.textSecondary, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (shared) colors.success else colors.textSecondary)
+                )
+                Text(
+                    text = if (shared) "Actividad compartida" else "Actividad no compartida",
+                    color = if (shared) colors.success else colors.textSecondary,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = colors.border)
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Privacidad
+        Text("Privacidad", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        SettingSwitchRow(
+            title = "Mostrar actividad en Discord",
+            subtitle = "Requiere la app de Discord instalada y con sesión iniciada",
+            checked = preferences.discordPresenceEnabled,
+            testTag = "setting_discord_enabled",
+            onCheckedChange = onSetEnabled
+        )
+        HorizontalDivider(color = colors.border)
+        SettingSwitchRow(
+            title = "Mostrar nombre del proyecto",
+            subtitle = "Si lo desactivas, el nombre no se envía a Discord",
+            checked = preferences.discordShowProjectName,
+            testTag = "setting_discord_project",
+            onCheckedChange = onSetShowProject
+        )
+        HorizontalDivider(color = colors.border)
+        SettingSwitchRow(
+            title = "Mostrar lenguaje",
+            subtitle = "Por ejemplo: Kotlin, Lua o Python",
+            checked = preferences.discordShowLanguage,
+            testTag = "setting_discord_language",
+            onCheckedChange = onSetShowLanguage
+        )
+        HorizontalDivider(color = colors.border)
+        SettingSwitchRow(
+            title = "Mostrar nombre del archivo",
+            subtitle = "Solo el nombre, nunca rutas ni el contenido del código",
+            checked = preferences.discordShowFileName,
+            testTag = "setting_discord_file",
+            onCheckedChange = onSetShowFileName
+        )
+        HorizontalDivider(color = colors.border)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Estado: " + discordStatusLabel(status),
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("setting_discord_status")
+        )
     }
 }
 
