@@ -281,7 +281,7 @@ fun ServersScreen(
             titleContentColor = Foam,
             textContentColor = Mist,
             title = { Text("Quitar protección") },
-            text = { Text("${hub.filename} dejará de estar marcado como protegido en el servidor. ¿Continuar?") },
+            text = { Text("${hub.filename} dejará de estar protegido. Según la configuración del servidor (VYRION_RAW_MODE) podría volver a poder descargarse directamente por /raw. ¿Continuar?") },
             confirmButton = {
                 TextButton(onClick = { unprotectTarget = null; doSetProtected(hub, false) }) { Text("Quitar", color = Amber) }
             },
