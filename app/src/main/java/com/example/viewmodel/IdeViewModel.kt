@@ -37,7 +37,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withTimeoutOrNull
+import com.example.vyrion.ClaudeBridgeController
+import com.example.vyrion.ClaudeBridgeState
 import com.example.vyrion.HubEvent
+import com.example.vyrion.ProjectFilesAdapter
 import com.example.vyrion.VyrionConflictException
 import com.example.vyrion.VyrionElevationRequiredException
 import com.example.vyrion.VyrionConnection
@@ -136,6 +139,44 @@ class IdeViewModel(
     /** Conexión con el backend Vyrion (hubs remotos en tiempo real). */
     private val vyrion: VyrionConnection = vyrionFactory(viewModelScope)
     val vyrionState: StateFlow<VyrionState> get() = vyrion.state
+
+    /** Puente MCP para claude.ai (apagado y solo lectura por defecto). Se crea al primer acceso. */
+    private val claudeBridge: ClaudeBridgeController by lazy {
+        ClaudeBridgeController(
+            context = application,
+            scope = viewModelScope,
+            connection = vyrion,
+            files = ProjectFilesAdapter(
+                storage = fileStorage,
+                activeProject = { _uiState.value.activeProject },
+                onChanged = { paths, structureChanged -> onClaudeFilesChanged(paths, structureChanged) },
+            ),
+        )
+    }
+    val claudeBridgeState: StateFlow<ClaudeBridgeState> get() = claudeBridge.state
+    fun setClaudeBridgeEnabled(value: Boolean) = claudeBridge.setEnabled(value)
+    fun setClaudeBridgeAllowWrites(value: Boolean) = claudeBridge.setAllowWrites(value)
+
+    /** Claude cambió archivos del proyecto: refresca el árbol y las pestañas abiertas sin cambios pendientes. */
+    private fun onClaudeFilesChanged(paths: List<String>, structureChanged: Boolean) {
+        viewModelScope.launch {
+            if (structureChanged) refreshProjectsAndTree()
+            for (path in paths) {
+                val tab = _uiState.value.openTabs.firstOrNull { it.filePathOrUri == path } ?: continue
+                if (tab.isDirty) {
+                    _statusMessages.emit("Claude modificó ${tab.fileName}, pero tienes cambios sin guardar en esa pestaña. Revísalos antes de guardar.")
+                    continue
+                }
+                fileStorage.readFileContent(tab.filePathOrUri, tab.isSafUri).onSuccess { fresh ->
+                    val current = _uiState.value.openTabs.firstOrNull { it.id == tab.id }
+                    if (current != null && !current.isDirty && current.content != fresh.content) {
+                        applyRemoteContentToTab(tab.id, fresh.content)
+                        _statusMessages.emit("${tab.fileName} actualizado por Claude")
+                    }
+                }
+            }
+        }
+    }
     private val vyrionForeground = MutableStateFlow(true)
     /** Se completa cuando termina la restauración inicial de proyectos y pestañas. */
     private val bootstrapDone = kotlinx.coroutines.CompletableDeferred<Unit>()

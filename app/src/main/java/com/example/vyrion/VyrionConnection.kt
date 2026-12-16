@@ -192,6 +192,13 @@ class VyrionConnection(
         }
     }
 
+    /** Sesión IDE del cliente conectado, para el puente MCP (ClaudeBridgeController). */
+    suspend fun bridgeBearer(): String =
+        (client ?: error("No hay conexión con el servidor Vyrion.")).bearer()
+
+    suspend fun bridgeRenewBearer(): String =
+        (client ?: error("No hay conexión con el servidor Vyrion.")).renewBearer()
+
     fun disconnect(forgetToken: Boolean) {
         disconnectInternal()
         if (forgetToken) store.forgetToken()

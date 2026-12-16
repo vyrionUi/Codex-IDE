@@ -81,6 +81,8 @@ object BridgeGuard {
 class IdeBridgeClient(
     private val baseUrl: String,
     private val session: suspend () -> String,
+    /** Sesión nueva (login) tras un 401. Por defecto, la misma que [session]. */
+    private val renew: suspend () -> String = session,
     private val files: ProjectFiles,
     private val allowWrites: () -> Boolean,
     private val onStatus: (String) -> Unit = {},
@@ -103,14 +105,18 @@ class IdeBridgeClient(
 
     private suspend fun runLoop() {
         var backoff = 1_000L
+        var renewNext = false
         while (currentCoroutineContext().isActive) {
             try {
-                val token = session()
+                val token = if (renewNext) renew() else session()
+                renewNext = false
                 streamOnce(token)
                 backoff = 1_000L // conexión normal cerrada (p. ej. caducó la sesión): reconectar ya
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // 401 = sesión IDE caducada: la próxima vez se pide una nueva.
+                if (e.message?.contains("HTTP 401") == true) renewNext = true
                 onStatus("Puente con Claude: ${e.message ?: "error"}. Reintentando…")
                 delay(backoff)
                 backoff = (backoff * 2).coerceAtMost(30_000L)
@@ -140,7 +146,7 @@ class IdeBridgeClient(
                     when {
                         line.isEmpty() -> {
                             if (event == "tool-request" && data.isNotEmpty()) {
-                                handleRequest(data.toString(), rw)
+                                handleRequest(data.toString(), rw, token)
                             }
                             event = ""
                             data.setLength(0)
@@ -154,7 +160,7 @@ class IdeBridgeClient(
         conn.disconnect()
     }
 
-    private suspend fun handleRequest(raw: String, rw: Boolean) {
+    private suspend fun handleRequest(raw: String, rw: Boolean, token: String) {
         val msg = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull() ?: return
         val id = msg["id"]?.jsonPrimitive?.contentOrNull ?: return
         val tool = msg["tool"]?.jsonPrimitive?.contentOrNull ?: ""
@@ -174,7 +180,7 @@ class IdeBridgeClient(
         } catch (e: Exception) {
             buildJsonObject { put("id", id); put("ok", false); put("error", "Error en el teléfono: ${e.message ?: e.javaClass.simpleName}") }
         }
-        respond(reply.toString())
+        respond(token, reply.toString())
     }
 
     private fun execute(tool: String, a: JsonObject): String = when (tool) {
@@ -223,8 +229,8 @@ class IdeBridgeClient(
         else -> throw IllegalArgumentException("Herramienta desconocida.")
     }
 
-    private suspend fun respond(body: String) {
-        val token = session()
+    /** Responde con el MISMO token que abrió el stream: el servidor liga la respuesta a esa sesión. */
+    private suspend fun respond(token: String, body: String) {
         withContext(Dispatchers.IO) {
             val conn = (URL("$baseUrl/api/ide/bridge/respond").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"

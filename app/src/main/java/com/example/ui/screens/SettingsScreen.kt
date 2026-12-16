@@ -22,6 +22,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import com.example.vyrion.ClaudeBridgeState
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -102,7 +108,10 @@ fun SettingsScreen(
     onVyrionConnect: (url: String, token: String, remember: Boolean) -> Unit = { _, _, _ -> },
     onVyrionDisconnect: (forgetToken: Boolean) -> Unit = {},
     onVyrionAutoPush: (Boolean) -> Unit = {},
-    onVyrionOpenHubs: () -> Unit = {}
+    onVyrionOpenHubs: () -> Unit = {},
+    claudeBridge: ClaudeBridgeState = ClaudeBridgeState(),
+    onSetClaudeBridgeEnabled: (Boolean) -> Unit = {},
+    onSetClaudeBridgeAllowWrites: (Boolean) -> Unit = {}
 ) {
     val colors = LocalCodeXColors.current
 
@@ -338,6 +347,15 @@ fun SettingsScreen(
                 )
             }
 
+            // Claude (MCP)
+            item {
+                ClaudeBridgeSection(
+                    state = claudeBridge,
+                    onSetEnabled = onSetClaudeBridgeEnabled,
+                    onSetAllowWrites = onSetClaudeBridgeAllowWrites
+                )
+            }
+
             // Discord Rich Presence
             item {
                 DiscordIntegrationSection(
@@ -546,6 +564,76 @@ private fun DiscordIntegrationSection(
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("setting_discord_status")
         )
+    }
+}
+
+/** Sección "Claude (MCP)": comparte el proyecto activo con claude.ai a través del servidor Vyrion. */
+@Composable
+private fun ClaudeBridgeSection(
+    state: ClaudeBridgeState,
+    onSetEnabled: (Boolean) -> Unit,
+    onSetAllowWrites: (Boolean) -> Unit
+) {
+    val colors = LocalCodeXColors.current
+    val context = LocalContext.current
+    SettingsSection(title = "CLAUDE (MCP)") {
+        Text(
+            text = "Deja que Claude (claude.ai) lea y edite los archivos del proyecto abierto. La conexión pasa por tu servidor Vyrion y la app debe estar abierta.",
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        SettingSwitchRow(
+            title = "Compartir proyecto con Claude",
+            subtitle = "Apagado por defecto. Solo se comparte el proyecto activo (no los hubs de Vyrion).",
+            checked = state.enabled,
+            testTag = "setting_claude_enabled",
+            onCheckedChange = onSetEnabled
+        )
+        HorizontalDivider(color = colors.border)
+        SettingSwitchRow(
+            title = "Permitir que Claude modifique archivos",
+            subtitle = "Desactivado = solo lectura. Claude nunca borra archivos ni ve claves ni .env.",
+            checked = state.allowWrites,
+            testTag = "setting_claude_writes",
+            onCheckedChange = onSetAllowWrites
+        )
+        HorizontalDivider(color = colors.border)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Estado: " + state.status,
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("setting_claude_status")
+        )
+        if (state.enabled && !state.vyrionConnected) {
+            Text(
+                text = "Conecta antes con tu servidor Vyrion (sección anterior).",
+                color = colors.warning,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (state.connectorUrl.isNotBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Conector para claude.ai",
+                color = colors.textPrimary,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(text = state.connectorUrl, color = colors.textPrimary, style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = "En claude.ai añade un conector personalizado con esta URL y la cabecera Authorization: Bearer + el valor de VYRION_MCP_TOKEN de tu backend. Ese token no se guarda en esta app.",
+                color = colors.textSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("URL del conector MCP", state.connectorUrl))
+                Toast.makeText(context, "URL copiada", Toast.LENGTH_SHORT).show()
+            }) { Text("Copiar URL") }
+        }
     }
 }
 

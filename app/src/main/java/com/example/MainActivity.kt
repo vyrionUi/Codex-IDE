@@ -147,6 +147,7 @@ fun CodeXIdeApp(
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val discordStatus by viewModel.discordStatus.collectAsStateWithLifecycle()
     val discordAccount by viewModel.discordAccountState.collectAsStateWithLifecycle()
+    val claudeBridge by viewModel.claudeBridgeState.collectAsStateWithLifecycle()
     val vyrionState by viewModel.vyrionState.collectAsStateWithLifecycle()
     val vyrionConflict by viewModel.vyrionConflict.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -471,7 +472,10 @@ fun CodeXIdeApp(
                             onVyrionAutoPush = viewModel::setVyrionAutoPush,
                             onVyrionOpenHubs = {
                                 viewModel.openVyrionHubs { navigateTopLevel(IdeRoute.Editor) }
-                            }
+                            },
+                            claudeBridge = claudeBridge,
+                            onSetClaudeBridgeEnabled = viewModel::setClaudeBridgeEnabled,
+                            onSetClaudeBridgeAllowWrites = viewModel::setClaudeBridgeAllowWrites
                         )
                     }
 

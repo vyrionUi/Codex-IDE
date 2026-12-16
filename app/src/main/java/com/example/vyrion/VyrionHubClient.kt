@@ -185,6 +185,18 @@ class VyrionHubClient(
         if (sessionToken == null) loginMutex.withLock { if (sessionToken == null) login() }
     }
 
+    /** Bearer de sesión IDE vigente (lo usa el puente MCP). */
+    suspend fun bearer(): String {
+        ensureSession()
+        return sessionToken ?: throw IOException("Sin sesión IDE.")
+    }
+
+    /** Fuerza un login nuevo (el puente lo pide tras un 401). */
+    suspend fun renewBearer(): String {
+        loginMutex.withLock { login() }
+        return sessionToken ?: throw IOException("Sin sesión IDE.")
+    }
+
     private suspend fun call(method: String, path: String, body: String? = null, elevated: Boolean = false): Raw {
         if (elevated && !isElevated) throw VyrionElevationRequiredException("Esta operación requiere el modo administrador.")
         ensureSession()
