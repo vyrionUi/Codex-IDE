@@ -112,6 +112,11 @@ class ProjectFilesAdapter(
         return "$path (${lines.size} líneas)\n$body$note"
     }
 
+    override fun readPlain(path: String): String {
+        denySecret(path)
+        return readText(fileNode(project(), path))
+    }
+
     override fun searchFiles(query: String, caseSensitive: Boolean): String {
         val p = project()
         val matches = runBlocking { storage.searchInProject(p, query, caseSensitive) }

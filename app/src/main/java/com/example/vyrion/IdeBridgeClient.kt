@@ -35,6 +35,8 @@ interface ProjectFiles {
     fun activeProjectName(): String?
     fun listFiles(path: String, maxDepth: Int): String
     fun readFile(path: String, startLine: Int?, endLine: Int?): String
+    /** Contenido completo y sin numerar (para publicar). */
+    fun readPlain(path: String): String
     fun searchFiles(query: String, caseSensitive: Boolean): String
     fun editFile(path: String, oldText: String, newText: String, replaceAll: Boolean): String
     fun writeFile(path: String, content: String, overwrite: Boolean): String
@@ -85,6 +87,9 @@ class IdeBridgeClient(
     private val renew: suspend () -> String = session,
     private val files: ProjectFiles,
     private val allowWrites: () -> Boolean,
+    /** Publicación (raw/loadstring). Null = herramientas de publicación no disponibles. */
+    private val publisher: PublishTools? = null,
+    private val allowPublish: () -> Boolean = { false },
     private val onStatus: (String) -> Unit = {},
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -226,6 +231,12 @@ class IdeBridgeClient(
             BridgeGuard.assertWritable(n)
             files.renamePath(p, n)
         }
+        "publish_file" -> {
+            require(allowPublish()) { "La publicación está desactivada. Actívala en CodeX IDE → Ajustes → Publicar." }
+            val pub = publisher ?: throw IllegalArgumentException("La publicación no está disponible.")
+            pub.publish(BridgeGuard.safePath(a.str("path") ?: ""), a.str("target"), a.str("name"))
+        }
+        "list_publications" -> publisher?.listPublications() ?: "No hay publicaciones todavía."
         else -> throw IllegalArgumentException("Herramienta desconocida.")
     }
 

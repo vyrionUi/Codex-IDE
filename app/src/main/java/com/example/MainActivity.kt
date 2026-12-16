@@ -148,6 +148,7 @@ fun CodeXIdeApp(
     val discordStatus by viewModel.discordStatus.collectAsStateWithLifecycle()
     val discordAccount by viewModel.discordAccountState.collectAsStateWithLifecycle()
     val claudeBridge by viewModel.claudeBridgeState.collectAsStateWithLifecycle()
+    val publishState by viewModel.publishController.state.collectAsStateWithLifecycle()
     val vyrionState by viewModel.vyrionState.collectAsStateWithLifecycle()
     val vyrionConflict by viewModel.vyrionConflict.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -475,7 +476,9 @@ fun CodeXIdeApp(
                             },
                             claudeBridge = claudeBridge,
                             onSetClaudeBridgeEnabled = viewModel::setClaudeBridgeEnabled,
-                            onSetClaudeBridgeAllowWrites = viewModel::setClaudeBridgeAllowWrites
+                            onSetClaudeBridgeAllowWrites = viewModel::setClaudeBridgeAllowWrites,
+                            publish = publishState,
+                            onPublishAction = viewModel.publishController::handle
                         )
                     }
 

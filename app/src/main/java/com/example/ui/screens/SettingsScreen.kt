@@ -28,6 +28,9 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.example.vyrion.ClaudeBridgeState
+import com.example.vyrion.Publication
+import com.example.vyrion.PublishAction
+import com.example.vyrion.PublishUiState
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
@@ -111,7 +114,9 @@ fun SettingsScreen(
     onVyrionOpenHubs: () -> Unit = {},
     claudeBridge: ClaudeBridgeState = ClaudeBridgeState(),
     onSetClaudeBridgeEnabled: (Boolean) -> Unit = {},
-    onSetClaudeBridgeAllowWrites: (Boolean) -> Unit = {}
+    onSetClaudeBridgeAllowWrites: (Boolean) -> Unit = {},
+    publish: PublishUiState = PublishUiState(),
+    onPublishAction: (PublishAction) -> Unit = {}
 ) {
     val colors = LocalCodeXColors.current
 
@@ -354,6 +359,11 @@ fun SettingsScreen(
                     onSetEnabled = onSetClaudeBridgeEnabled,
                     onSetAllowWrites = onSetClaudeBridgeAllowWrites
                 )
+            }
+
+            // Publicar (raw)
+            item {
+                PublishSection(state = publish, onAction = onPublishAction)
             }
 
             // Discord Rich Presence
@@ -633,6 +643,168 @@ private fun ClaudeBridgeSection(
                 cm.setPrimaryClip(ClipData.newPlainText("URL del conector MCP", state.connectorUrl))
                 Toast.makeText(context, "URL copiada", Toast.LENGTH_SHORT).show()
             }) { Text("Copiar URL") }
+        }
+    }
+}
+
+private fun copyToClipboard(context: Context, label: String, text: String) {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText(label, text))
+    Toast.makeText(context, "$label copiado", Toast.LENGTH_SHORT).show()
+}
+
+/** Sección "Publicar (raw)": destinos, permiso para Claude y lista de enlaces con copiado en un toque. */
+@Composable
+private fun PublishSection(state: PublishUiState, onAction: (PublishAction) -> Unit) {
+    val colors = LocalCodeXColors.current
+    var ghToken by remember { mutableStateOf("") }
+    var ghOwner by remember(state.githubOwner) { mutableStateOf(state.githubOwner) }
+    var ghRepo by remember(state.githubRepo) { mutableStateOf(state.githubRepo) }
+    var ghBranch by remember(state.githubBranch) { mutableStateOf(state.githubBranch) }
+    var pfKey by remember { mutableStateOf("") }
+
+    SettingsSection(title = "PUBLICAR (RAW)") {
+        Text(
+            text = "Publica archivos del proyecto como enlace raw y actualízalos en el mismo enlace. Claude también puede hacerlo si lo permites.",
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        SettingSwitchRow(
+            title = "Permitir que Claude publique",
+            subtitle = "Apagado por defecto. Solo usa los destinos configurados aquí; gists y pastes son no listados, pero cualquiera con el enlace los ve.",
+            checked = state.allowClaude,
+            testTag = "setting_publish_claude",
+            onCheckedChange = { onAction(PublishAction.SetAllowClaude(it)) }
+        )
+        HorizontalDivider(color = colors.border)
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("GitHub (repositorio y gist)", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = ghToken,
+            onValueChange = { ghToken = it },
+            label = { Text(if (state.githubTokenSet) "Token de GitHub (vacío = conservar)" else "Token de GitHub") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().testTag("setting_publish_gh_token")
+        )
+        OutlinedTextField(
+            value = ghOwner, onValueChange = { ghOwner = it },
+            label = { Text("Usuario u organización") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("setting_publish_gh_owner")
+        )
+        OutlinedTextField(
+            value = ghRepo, onValueChange = { ghRepo = it },
+            label = { Text("Repositorio (para publicar archivos)") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("setting_publish_gh_repo")
+        )
+        OutlinedTextField(
+            value = ghBranch, onValueChange = { ghBranch = it },
+            label = { Text("Rama") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("setting_publish_gh_branch")
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                onAction(PublishAction.SaveGithub(ghToken.ifBlank { null }, ghOwner, ghRepo, ghBranch))
+                ghToken = ""
+            }) { Text("Guardar GitHub") }
+            if (state.githubTokenSet) {
+                OutlinedButton(onClick = { onAction(PublishAction.ClearGithubToken) }) { Text("Quitar token") }
+            }
+        }
+        Text(
+            text = "El token necesita escritura en «Contents» del repositorio (y «Gists» para gists). Se guarda cifrado en este teléfono y nunca se envía a Claude.",
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(color = colors.border)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("Pastefy", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = pfKey,
+            onValueChange = { pfKey = it },
+            label = { Text(if (state.pastefyKeySet) "API key de Pastefy (vacío = conservar)" else "API key de Pastefy") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth().testTag("setting_publish_pf_key")
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                onAction(PublishAction.SavePastefy(pfKey.ifBlank { null }))
+                pfKey = ""
+            }) { Text("Guardar Pastefy") }
+            if (state.pastefyKeySet) {
+                OutlinedButton(onClick = { onAction(PublishAction.ClearPastefyKey) }) { Text("Quitar clave") }
+            }
+        }
+        Text(
+            text = "La API key se crea en pastefy.app/apikeys. También puedes publicar en tu backend Vyrion (sin configurar nada aquí) si estás conectado.",
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        HorizontalDivider(color = colors.border)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text("Publicaciones", color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        if (state.publications.isEmpty()) {
+            Text(
+                text = "Aún no hay ninguna. Pídele a Claude, por ejemplo: «publica main.lua en pastefy».",
+                color = colors.textSecondary,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        state.publications.forEach { p ->
+            PublicationRow(p = p, busy = state.busyId == p.id, anyBusy = state.busyId != null, onAction = onAction)
+            HorizontalDivider(color = colors.border)
+        }
+        state.message?.let {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = it,
+                color = colors.textSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("setting_publish_message")
+            )
+        }
+    }
+}
+
+@Composable
+private fun PublicationRow(p: Publication, busy: Boolean, anyBusy: Boolean, onAction: (PublishAction) -> Unit) {
+    val colors = LocalCodeXColors.current
+    val context = LocalContext.current
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(p.name, color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = "${p.target.label} · ${p.project}/${p.path}",
+            color = colors.textSecondary,
+            style = MaterialTheme.typography.bodySmall
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { copyToClipboard(context, "Enlace raw", p.rawUrl) },
+                modifier = Modifier.weight(1f).testTag("publication_copy_raw")
+            ) { Text("Copiar raw", style = MaterialTheme.typography.labelMedium) }
+            OutlinedButton(
+                onClick = { copyToClipboard(context, "Loadstring", p.loadstring) },
+                modifier = Modifier.weight(1f).testTag("publication_copy_loadstring")
+            ) { Text("Copiar loadstring", style = MaterialTheme.typography.labelMedium) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { onAction(PublishAction.Republish(p.id)) },
+                enabled = !anyBusy,
+                modifier = Modifier.weight(1f)
+            ) { Text(if (busy) "Actualizando…" else "Actualizar", style = MaterialTheme.typography.labelMedium) }
+            OutlinedButton(
+                onClick = { onAction(PublishAction.Remove(p.id)) },
+                modifier = Modifier.weight(1f)
+            ) { Text("Quitar de la lista", style = MaterialTheme.typography.labelMedium) }
         }
     }
 }

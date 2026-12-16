@@ -39,6 +39,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withTimeoutOrNull
 import com.example.vyrion.ClaudeBridgeController
 import com.example.vyrion.ClaudeBridgeState
+import com.example.vyrion.PublishController
 import com.example.vyrion.HubEvent
 import com.example.vyrion.ProjectFilesAdapter
 import com.example.vyrion.VyrionConflictException
@@ -141,16 +142,27 @@ class IdeViewModel(
     val vyrionState: StateFlow<VyrionState> get() = vyrion.state
 
     /** Puente MCP para claude.ai (apagado y solo lectura por defecto). Se crea al primer acceso. */
+    private val projectFiles: ProjectFilesAdapter by lazy {
+        ProjectFilesAdapter(
+            storage = fileStorage,
+            activeProject = { _uiState.value.activeProject },
+            onChanged = { paths, structureChanged -> onClaudeFilesChanged(paths, structureChanged) },
+        )
+    }
+
+    /** Publicar archivos como enlace raw (GitHub, Gist, Pastefy, backend). La UI y Claude lo comparten. */
+    val publishController: PublishController by lazy {
+        PublishController(context = application, scope = viewModelScope, files = projectFiles, connection = vyrion)
+    }
+
     private val claudeBridge: ClaudeBridgeController by lazy {
         ClaudeBridgeController(
             context = application,
             scope = viewModelScope,
             connection = vyrion,
-            files = ProjectFilesAdapter(
-                storage = fileStorage,
-                activeProject = { _uiState.value.activeProject },
-                onChanged = { paths, structureChanged -> onClaudeFilesChanged(paths, structureChanged) },
-            ),
+            files = projectFiles,
+            publisher = publishController.publisher,
+            allowPublish = { publishController.state.value.allowClaude },
         )
     }
     val claudeBridgeState: StateFlow<ClaudeBridgeState> get() = claudeBridge.state

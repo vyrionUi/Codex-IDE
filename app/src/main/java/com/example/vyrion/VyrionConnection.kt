@@ -55,7 +55,7 @@ data class VyrionState(
 }
 
 /** El token de admin se guarda cifrado con una clave del Android Keystore (nunca en claro). */
-private object SecretBox {
+internal object SecretBox {
     private const val ALIAS = "codex_vyrion_token_key"
 
     private fun key(): SecretKey {
@@ -190,6 +190,23 @@ class VyrionConnection(
             _state.update { it.copy(status = VyrionStatus.ERROR, message = e.message ?: "No se pudo conectar.") }
             Result.failure(e)
         }
+    }
+
+    /**
+     * Publica en el backend: crea el hub o actualiza el existente, y devuelve su URL /raw.
+     * Nunca sobrescribe hubs protegidos. Que /raw lo sirva o no depende de VYRION_RAW_MODE en el servidor.
+     */
+    suspend fun publishHub(filename: String, content: String): String {
+        val c = client ?: error("No hay conexión con el servidor Vyrion.")
+        val existing = c.listHubs().firstOrNull { it.filename == filename }
+        if (existing == null) {
+            c.createHub(filename, content)
+        } else {
+            if (existing.isProtected) error("El hub «$filename» está protegido: no se puede sobrescribir desde una publicación.")
+            c.saveHub(filename, content, existing.version, force = false)
+        }
+        val base = state.value.savedUrl.trimEnd('/')
+        return base + "/raw/" + java.net.URLEncoder.encode(filename, "UTF-8").replace("+", "%20")
     }
 
     /** Sesión IDE del cliente conectado, para el puente MCP (ClaudeBridgeController). */

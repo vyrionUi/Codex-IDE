@@ -29,6 +29,8 @@ class ClaudeBridgeController(
     private val scope: CoroutineScope,
     private val connection: VyrionConnection,
     private val files: ProjectFiles,
+    private val publisher: PublishTools? = null,
+    private val allowPublish: () -> Boolean = { false },
 ) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(
@@ -97,6 +99,8 @@ class ClaudeBridgeController(
             renew = { connection.bridgeRenewBearer() },
             files = files,
             allowWrites = { _state.value.allowWrites },
+            publisher = publisher,
+            allowPublish = allowPublish,
             onStatus = { msg -> setStatus(msg) },
         )
         client = c

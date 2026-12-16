@@ -32,3 +32,4 @@ build/
 
 # SDK de Discord (descargado del Developer Portal; revisa sus términos antes de subirlo a un repo público)
 local.properties
+data_store/vyrion_publish.json*
