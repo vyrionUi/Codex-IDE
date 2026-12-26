@@ -1,5 +1,21 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.launch
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -120,265 +136,351 @@ fun SettingsScreen(
 ) {
     val colors = LocalCodeXColors.current
 
-    Box(
+    val pagerState = rememberPagerState(pageCount = { SettingsTab.entries.size })
+    val scope = rememberCoroutineScope()
+    // Punto verde en las pestañas con una conexión activa: el estado se ve sin entrar.
+    val activeTabs = buildSet {
+        if (vyrionState.status == VyrionStatus.CONNECTED) add(SettingsTab.SERVIDOR)
+        if (claudeBridge.enabled) add(SettingsTab.CLAUDE)
+        if (discordStatus == DiscordPresenceStatus.Connected) add(SettingsTab.DISCORD)
+    }
+
+    Column(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
-            .testTag("settings_screen"),
-        contentAlignment = Alignment.TopCenter
+            .testTag("settings_screen")
     ) {
-        LazyColumn(
+        Text(
+            text = "Configuración",
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
+        )
+
+        SettingsTabBar(
+            selectedIndex = pagerState.currentPage,
+            activeTabs = activeTabs,
+            onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } }
+        )
+        HorizontalDivider(color = colors.border)
+
+        HorizontalPager(
+            state = pagerState,
+            // Todas las páginas quedan compuestas: deslizar no borra lo escrito en los campos.
+            beyondViewportPageCount = SettingsTab.entries.size - 1,
+            verticalAlignment = Alignment.Top,
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 840.dp),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Text(
-                    text = "Configuración",
-                    color = colors.textPrimary,
-                    style = MaterialTheme.typography.headlineSmall
-                )
-                Text(
-                    text = "Todas las preferencias se guardan localmente de forma automática.",
-                    color = colors.textSecondary,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
+                .weight(1f)
+                .fillMaxWidth()
+        ) { page ->
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = 840.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    when (SettingsTab.entries[page]) {
+                        SettingsTab.APARIENCIA -> {
+                        item {
+                            SettingsSection(title = "TEMA DE LA INTERFAZ") {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    AppThemeMode.entries.forEach { mode ->
+                                        SelectablePill(
+                                            label = mode.label,
+                                            selected = preferences.themeMode == mode,
+                                            testTag = "setting_theme_${mode.name}",
+                                            onClick = { onSetThemeMode(mode) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
-            // Apariencia de la App
-            item {
-                SettingsSection(title = "TEMA DE LA INTERFAZ") {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AppThemeMode.entries.forEach { mode ->
-                            SelectablePill(
-                                label = mode.label,
-                                selected = preferences.themeMode == mode,
-                                testTag = "setting_theme_${mode.name}",
-                                onClick = { onSetThemeMode(mode) }
+                        item {
+                            SettingsSection(title = "TEMA DE SINTAXIS DEL EDITOR") {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    EditorThemePreset.entries.forEach { preset ->
+                                        SelectablePill(
+                                            label = preset.label,
+                                            selected = preferences.editorTheme == preset,
+                                            testTag = "setting_syntax_${preset.name}",
+                                            onClick = { onSetEditorTheme(preset) }
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Color de resaltado y cursor",
+                                    color = colors.textSecondary,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    AccentOptions.forEach { (hex, label) ->
+                                        val swatchColor = Color(AndroidColor.parseColor(hex))
+                                        val selected = preferences.highlightColorHex.equals(hex, ignoreCase = true)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(swatchColor)
+                                                .border(
+                                                    width = if (selected) 3.dp else 1.dp,
+                                                    color = if (selected) colors.textPrimary else colors.border,
+                                                    shape = CircleShape
+                                                )
+                                                .clickable { onSetHighlightColorHex(hex) }
+                                                .testTag("setting_accent_$label")
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        }
+                        SettingsTab.EDITOR -> {
+                        item {
+                            SettingsSection(title = "TIPOGRAFÍA Y FORMATO") {
+                                Text(
+                                    text = "Familia tipográfica",
+                                    color = colors.textPrimary,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    EditorFontFamily.entries.forEach { family ->
+                                        SelectablePill(
+                                            label = family.label,
+                                            selected = preferences.fontFamily == family,
+                                            testTag = "setting_font_${family.name}",
+                                            onClick = { onSetFontFamily(family) }
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "Vista previa: fun codex() = \"${preferences.fontSizeSp.roundToInt()}sp\"",
+                                    color = colors.accent,
+                                    fontFamily = preferences.fontFamily.toComposeFontFamily(),
+                                    fontSize = preferences.fontSizeSp.sp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(colors.background)
+                                        .border(1.dp, colors.border, RoundedCornerShape(6.dp))
+                                        .padding(10.dp)
+                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "Tamaño de fuente: ${preferences.fontSizeSp.roundToInt()} sp",
+                                    color = colors.textPrimary,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Slider(
+                                    value = preferences.fontSizeSp,
+                                    onValueChange = { onSetFontSize(it.roundToInt().toFloat()) },
+                                    valueRange = 10f..24f,
+                                    steps = 13,
+                                    modifier = Modifier.testTag("setting_font_size_slider")
+                                )
+
+                                Text(
+                                    text = "Espaciado de líneas: ${"%.2f".format(preferences.lineSpacingMultiplier)}x",
+                                    color = colors.textPrimary,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Slider(
+                                    value = preferences.lineSpacingMultiplier,
+                                    onValueChange = { onSetLineSpacing((it * 20).roundToInt() / 20f) },
+                                    valueRange = 1.0f..1.9f,
+                                    modifier = Modifier.testTag("setting_line_spacing_slider")
+                                )
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("Tabulación (espacios)", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        SelectablePill("2 espacios", preferences.tabWidth == 2, "setting_tab_2") { onSetTabWidth(2) }
+                                        SelectablePill("4 espacios", preferences.tabWidth == 4, "setting_tab_4") { onSetTabWidth(4) }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            SettingsSection(title = "PREFERENCIAS DEL EDITOR") {
+                                SettingSwitchRow(
+                                    title = "Ajuste automático de líneas (Word Wrap)",
+                                    subtitle = "Ajusta líneas largas al ancho visible",
+                                    checked = preferences.wordWrap,
+                                    testTag = "setting_word_wrap",
+                                    onCheckedChange = onSetWordWrap
+                                )
+                                HorizontalDivider(color = colors.border)
+                                SettingSwitchRow(
+                                    title = "Mostrar números de línea",
+                                    subtitle = "Muestra el margen numérico a la izquierda",
+                                    checked = preferences.showLineNumbers,
+                                    testTag = "setting_line_numbers",
+                                    onCheckedChange = onSetShowLineNumbers
+                                )
+                                HorizontalDivider(color = colors.border)
+                                SettingSwitchRow(
+                                    title = "Resaltar línea actual",
+                                    subtitle = "Destaca visualmente la línea donde está el cursor",
+                                    checked = preferences.highlightCurrentLine,
+                                    testTag = "setting_highlight_line",
+                                    onCheckedChange = onSetHighlightCurrentLine
+                                )
+                                HorizontalDivider(color = colors.border)
+                                SettingSwitchRow(
+                                    title = "Guías de indentación",
+                                    subtitle = "Dibuja líneas verticales para bloques de código",
+                                    checked = preferences.indentGuidesEnabled,
+                                    testTag = "setting_indent_guides",
+                                    onCheckedChange = onSetIndentGuides
+                                )
+                                HorizontalDivider(color = colors.border)
+                                SettingSwitchRow(
+                                    title = "Guardado automático",
+                                    subtitle = "Guarda los cambios automáticamente tras dejar de escribir",
+                                    checked = preferences.autoSaveEnabled,
+                                    testTag = "setting_auto_save",
+                                    onCheckedChange = onSetAutoSave
+                                )
+                                HorizontalDivider(color = colors.border)
+                                SettingSwitchRow(
+                                    title = "Barra auxiliar para programar",
+                                    subtitle = "Muestra símbolos rápidos y flechas sobre el teclado",
+                                    checked = preferences.showCodingKeyboardBar,
+                                    testTag = "setting_coding_bar",
+                                    onCheckedChange = onSetCodingKeyboardBar
+                                )
+                            }
+                        }
+                        }
+                        SettingsTab.SERVIDOR -> {
+                        item {
+                            VyrionSection(
+                                state = vyrionState,
+                                onConnect = onVyrionConnect,
+                                onDisconnect = onVyrionDisconnect,
+                                onAutoPush = onVyrionAutoPush,
+                                onOpenHubs = onVyrionOpenHubs
                             )
+                        }
+                        }
+                        SettingsTab.CLAUDE -> {
+                        item {
+                            ClaudeBridgeSection(
+                                state = claudeBridge,
+                                onSetEnabled = onSetClaudeBridgeEnabled,
+                                onSetAllowWrites = onSetClaudeBridgeAllowWrites
+                            )
+                        }
+                        }
+                        SettingsTab.PUBLICAR -> {
+                        item {
+                            PublishSection(state = publish, onAction = onPublishAction)
+                        }
+                        }
+                        SettingsTab.DISCORD -> {
+                        item {
+                            DiscordIntegrationSection(
+                                preferences = preferences,
+                                status = discordStatus,
+                                account = discordAccount,
+                                onSignIn = onDiscordSignIn,
+                                onSignOut = onDiscordSignOut,
+                                onSetEnabled = onSetDiscordEnabled,
+                                onSetShowProject = onSetDiscordShowProject,
+                                onSetShowLanguage = onSetDiscordShowLanguage,
+                                onSetShowFileName = onSetDiscordShowFileName
+                            )
+                        }
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            // Tema de sintaxis del editor
-            item {
-                SettingsSection(title = "TEMA DE SINTAXIS DEL EDITOR") {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        EditorThemePreset.entries.forEach { preset ->
-                            SelectablePill(
-                                label = preset.label,
-                                selected = preferences.editorTheme == preset,
-                                testTag = "setting_syntax_${preset.name}",
-                                onClick = { onSetEditorTheme(preset) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Color de resaltado y cursor",
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AccentOptions.forEach { (hex, label) ->
-                            val swatchColor = Color(AndroidColor.parseColor(hex))
-                            val selected = preferences.highlightColorHex.equals(hex, ignoreCase = true)
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(swatchColor)
-                                    .border(
-                                        width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) colors.textPrimary else colors.border,
-                                        shape = CircleShape
-                                    )
-                                    .clickable { onSetHighlightColorHex(hex) }
-                                    .testTag("setting_accent_$label")
-                            )
-                        }
-                    }
-                }
-            }
+private enum class SettingsTab(val label: String, val icon: ImageVector) {
+    APARIENCIA("Apariencia", Icons.Outlined.Palette),
+    EDITOR("Editor", Icons.Outlined.Code),
+    SERVIDOR("Servidor", Icons.Outlined.Dns),
+    CLAUDE("Claude", Icons.Outlined.AutoAwesome),
+    PUBLICAR("Publicar", Icons.Outlined.CloudUpload),
+    DISCORD("Discord", Icons.Outlined.Forum)
+}
 
-            // Tipografía del editor
-            item {
-                SettingsSection(title = "TIPOGRAFÍA Y FORMATO") {
-                    Text(
-                        text = "Familia tipográfica",
-                        color = colors.textPrimary,
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        EditorFontFamily.entries.forEach { family ->
-                            SelectablePill(
-                                label = family.label,
-                                selected = preferences.fontFamily == family,
-                                testTag = "setting_font_${family.name}",
-                                onClick = { onSetFontFamily(family) }
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Vista previa: fun codex() = \"${preferences.fontSizeSp.roundToInt()}sp\"",
-                        color = colors.accent,
-                        fontFamily = preferences.fontFamily.toComposeFontFamily(),
-                        fontSize = preferences.fontSizeSp.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(colors.background)
-                            .border(1.dp, colors.border, RoundedCornerShape(6.dp))
-                            .padding(10.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Tamaño de fuente: ${preferences.fontSizeSp.roundToInt()} sp",
-                        color = colors.textPrimary,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Slider(
-                        value = preferences.fontSizeSp,
-                        onValueChange = { onSetFontSize(it.roundToInt().toFloat()) },
-                        valueRange = 10f..24f,
-                        steps = 13,
-                        modifier = Modifier.testTag("setting_font_size_slider")
-                    )
-
-                    Text(
-                        text = "Espaciado de líneas: ${"%.2f".format(preferences.lineSpacingMultiplier)}x",
-                        color = colors.textPrimary,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Slider(
-                        value = preferences.lineSpacingMultiplier,
-                        onValueChange = { onSetLineSpacing((it * 20).roundToInt() / 20f) },
-                        valueRange = 1.0f..1.9f,
-                        modifier = Modifier.testTag("setting_line_spacing_slider")
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Tabulación (espacios)", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SelectablePill("2 espacios", preferences.tabWidth == 2, "setting_tab_2") { onSetTabWidth(2) }
-                            SelectablePill("4 espacios", preferences.tabWidth == 4, "setting_tab_4") { onSetTabWidth(4) }
-                        }
+/** Barra de sub-pestañas desplazable; la seleccionada se rellena con el color de acento. */
+@Composable
+private fun SettingsTabBar(
+    selectedIndex: Int,
+    activeTabs: Set<SettingsTab>,
+    onSelect: (Int) -> Unit
+) {
+    val colors = LocalCodeXColors.current
+    ScrollableTabRow(
+        selectedTabIndex = selectedIndex,
+        containerColor = colors.background,
+        edgePadding = 12.dp,
+        indicator = {},
+        divider = {}
+    ) {
+        SettingsTab.entries.forEachIndexed { index, tab ->
+            val selected = index == selectedIndex
+            val background by animateColorAsState(
+                if (selected) colors.accent.copy(alpha = 0.18f) else Color.Transparent,
+                label = "tabBackground"
+            )
+            val tint by animateColorAsState(
+                if (selected) colors.accent else colors.textSecondary,
+                label = "tabTint"
+            )
+            Tab(
+                selected = selected,
+                onClick = { onSelect(index) },
+                modifier = Modifier.testTag("settings_tab_${tab.name}")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 3.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(background)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                    Text(tab.label, color = tint, style = MaterialTheme.typography.labelLarge)
+                    if (tab in activeTabs) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF3FB950))
+                        )
                     }
                 }
-            }
-
-            // Comportamiento del editor
-            item {
-                SettingsSection(title = "PREFERENCIAS DEL EDITOR") {
-                    SettingSwitchRow(
-                        title = "Ajuste automático de líneas (Word Wrap)",
-                        subtitle = "Ajusta líneas largas al ancho visible",
-                        checked = preferences.wordWrap,
-                        testTag = "setting_word_wrap",
-                        onCheckedChange = onSetWordWrap
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Mostrar números de línea",
-                        subtitle = "Muestra el margen numérico a la izquierda",
-                        checked = preferences.showLineNumbers,
-                        testTag = "setting_line_numbers",
-                        onCheckedChange = onSetShowLineNumbers
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Resaltar línea actual",
-                        subtitle = "Destaca visualmente la línea donde está el cursor",
-                        checked = preferences.highlightCurrentLine,
-                        testTag = "setting_highlight_line",
-                        onCheckedChange = onSetHighlightCurrentLine
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Guías de indentación",
-                        subtitle = "Dibuja líneas verticales para bloques de código",
-                        checked = preferences.indentGuidesEnabled,
-                        testTag = "setting_indent_guides",
-                        onCheckedChange = onSetIndentGuides
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Guardado automático",
-                        subtitle = "Guarda los cambios automáticamente tras dejar de escribir",
-                        checked = preferences.autoSaveEnabled,
-                        testTag = "setting_auto_save",
-                        onCheckedChange = onSetAutoSave
-                    )
-                    HorizontalDivider(color = colors.border)
-                    SettingSwitchRow(
-                        title = "Barra auxiliar para programar",
-                        subtitle = "Muestra símbolos rápidos y flechas sobre el teclado",
-                        checked = preferences.showCodingKeyboardBar,
-                        testTag = "setting_coding_bar",
-                        onCheckedChange = onSetCodingKeyboardBar
-                    )
-                }
-            }
-
-            // Vyrion backend
-            item {
-                VyrionSection(
-                    state = vyrionState,
-                    onConnect = onVyrionConnect,
-                    onDisconnect = onVyrionDisconnect,
-                    onAutoPush = onVyrionAutoPush,
-                    onOpenHubs = onVyrionOpenHubs
-                )
-            }
-
-            // Claude (MCP)
-            item {
-                ClaudeBridgeSection(
-                    state = claudeBridge,
-                    onSetEnabled = onSetClaudeBridgeEnabled,
-                    onSetAllowWrites = onSetClaudeBridgeAllowWrites
-                )
-            }
-
-            // Publicar (raw)
-            item {
-                PublishSection(state = publish, onAction = onPublishAction)
-            }
-
-            // Discord Rich Presence
-            item {
-                DiscordIntegrationSection(
-                    preferences = preferences,
-                    status = discordStatus,
-                    account = discordAccount,
-                    onSignIn = onDiscordSignIn,
-                    onSignOut = onDiscordSignOut,
-                    onSetEnabled = onSetDiscordEnabled,
-                    onSetShowProject = onSetDiscordShowProject,
-                    onSetShowLanguage = onSetDiscordShowLanguage,
-                    onSetShowFileName = onSetDiscordShowFileName
-                )
             }
         }
     }
