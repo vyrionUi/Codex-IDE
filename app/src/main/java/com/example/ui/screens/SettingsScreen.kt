@@ -314,10 +314,10 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text("Tabulación (espacios)", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                                    Text("Tabulación (espacios)", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        SelectablePill("2 espacios", preferences.tabWidth == 2, "setting_tab_2") { onSetTabWidth(2) }
-                                        SelectablePill("4 espacios", preferences.tabWidth == 4, "setting_tab_4") { onSetTabWidth(4) }
+                                        SelectablePill("2", preferences.tabWidth == 2, "setting_tab_2") { onSetTabWidth(2) }
+                                        SelectablePill("4", preferences.tabWidth == 4, "setting_tab_4") { onSetTabWidth(4) }
                                     }
                                 }
                             }

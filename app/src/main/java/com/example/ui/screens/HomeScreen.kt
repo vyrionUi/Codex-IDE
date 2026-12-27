@@ -1,13 +1,22 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +43,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -56,7 +64,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     activeProject: ProjectInfo?,
@@ -77,6 +84,8 @@ fun HomeScreen(
     val colors = LocalCodeXColors.current
     val dateFmt = androidx.compose.runtime.remember { SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()) }
 
+    var recentTab by rememberSaveable { mutableIntStateOf(0) }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -85,280 +94,224 @@ fun HomeScreen(
     ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 960.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+                .widthIn(max = 640.dp)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Header
+            // Cabecera: marca a la izquierda, accesos compactos a la derecha.
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Acceso a la pestaña «Servidores» (hubs de Vyrion), arriba a la izquierda.
-                    OutlinedButton(
-                        onClick = onOpenServers,
-                        shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0xFF48CAE4)),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
-                        modifier = Modifier.size(44.dp).testTag("home_servers_btn")
-                    ) {
-                        Icon(
-                            Icons.Filled.Dns,
-                            contentDescription = "Servidores",
-                            tint = androidx.compose.ui.graphics.Color(0xFF48CAE4),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                    CodeXLogo(size = 40.dp, accentColor = colors.accent, foregroundColor = colors.textPrimary)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "CodeX IDE",
-                            color = colors.textPrimary,
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                        Text(
-                            text = "Entorno de desarrollo nativo para Android",
-                            color = colors.textSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = onOpenSettings,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.testTag("home_settings_btn")
-                    ) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Configuración", modifier = Modifier.size(18.dp))
-                    }
-                    OutlinedButton(
-                        onClick = onOpenAbout,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.testTag("home_about_btn")
-                    ) {
-                        Icon(Icons.Filled.Info, contentDescription = "Acerca de CodeX", modifier = Modifier.size(18.dp))
-                    }
+                    CodeXLogo(size = 36.dp, accentColor = colors.accent, foregroundColor = colors.textPrimary)
+                    Text(
+                        text = "CodeX IDE",
+                        color = colors.textPrimary,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    HeaderAction(Icons.Filled.Dns, "Servidores", "home_servers_btn", Color(0xFF48CAE4), onOpenServers)
+                    HeaderAction(Icons.Filled.Settings, "Configuración", "home_settings_btn", colors.textSecondary, onOpenSettings)
+                    HeaderAction(Icons.Filled.Info, "Acerca de CodeX", "home_about_btn", colors.textSecondary, onOpenAbout)
                 }
             }
 
-            // Active project quick resume banner
+            // Proyecto activo: la acción principal de la pantalla.
             if (activeProject != null) {
                 item {
-                    Row(
+                    val shape = RoundedCornerShape(16.dp)
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(shape)
                             .background(colors.panel)
-                            .border(1.dp, colors.border, RoundedCornerShape(10.dp))
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            .background(colors.accent.copy(alpha = 0.10f))
+                            .border(1.dp, colors.accent.copy(alpha = 0.40f), shape)
+                            .padding(18.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "PROYECTO ACTIVO",
-                                color = colors.accent,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = activeProject.name,
-                                color = colors.textPrimary,
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${activeProject.fileCount} archivo(s) · ${activeProject.primaryLanguageName}",
-                                color = colors.textSecondary,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
+                        Text(
+                            text = "Proyecto activo",
+                            color = colors.accent,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = activeProject.name,
+                            color = colors.textPrimary,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${activeProject.fileCount} archivo(s) · ${activeProject.primaryLanguageName}",
+                            color = colors.textSecondary,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
                         Button(
                             onClick = onOpenEditor,
                             colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.testTag("home_resume_editor_btn")
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("home_resume_editor_btn")
                         ) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Abrir Editor")
+                            Text("Abrir editor")
                         }
                     }
                 }
             }
 
-            // Primary Workspace Actions
+            // Acciones rápidas: cuatro mosaicos del mismo ancho.
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "INICIO RÁPIDO",
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        QuickActionButton(
-                            icon = Icons.Filled.Add,
-                            title = "Nuevo proyecto",
-                            subtitle = "Desde plantilla",
-                            testTag = "home_new_project_btn",
-                            onClick = onOpenProjects
-                        )
-                        QuickActionButton(
-                            icon = Icons.Filled.FolderOpen,
-                            title = "Abrir carpeta",
-                            subtitle = "Almacenamiento SAF",
-                            testTag = "home_open_folder_btn",
-                            onClick = onOpenSafFolder
-                        )
-                        QuickActionButton(
-                            icon = Icons.Filled.Archive,
-                            title = "Importar ZIP",
-                            subtitle = "Proyecto comprimido",
-                            testTag = "home_import_zip_btn",
-                            onClick = onImportZip
-                        )
-                        QuickActionButton(
-                            icon = Icons.Filled.Code,
-                            title = "Ir al editor",
-                            subtitle = "Espacio de trabajo",
-                            testTag = "home_goto_editor_btn",
-                            onClick = onOpenEditor
-                        )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickActionTile(Icons.Filled.Add, "Nuevo proyecto", "home_new_project_btn", onOpenProjects, Modifier.weight(1f))
+                    QuickActionTile(Icons.Filled.FolderOpen, "Abrir carpeta", "home_open_folder_btn", onOpenSafFolder, Modifier.weight(1f))
+                    QuickActionTile(Icons.Filled.Archive, "Importar ZIP", "home_import_zip_btn", onImportZip, Modifier.weight(1f))
+                    QuickActionTile(Icons.Filled.Code, "Ir al editor", "home_goto_editor_btn", onOpenEditor, Modifier.weight(1f))
+                }
+            }
+
+            // Recientes, con sub-pestañas como en Configuración.
+            if (recentProjects.isNotEmpty() || recentFiles.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Recientes",
+                                color = colors.textPrimary,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            RecentTab("Proyectos", recentTab == 0, "home_recent_projects_tab") { recentTab = 0 }
+                            RecentTab("Archivos", recentTab == 1, "home_recent_files_tab") { recentTab = 1 }
+                        }
+
+                        val shape = RoundedCornerShape(14.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateContentSize()
+                                .clip(shape)
+                                .background(colors.panel)
+                                .border(1.dp, colors.border, shape)
+                        ) {
+                            if (recentTab == 0) {
+                                if (recentProjects.isEmpty()) EmptyRecent("Abre o crea un proyecto y aparecerá aquí.")
+                                recentProjects.take(5).forEachIndexed { index, project ->
+                                    if (index > 0) HorizontalDivider(color = colors.border)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSelectProject(project) }
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = project.name,
+                                                color = colors.textPrimary,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = "${project.primaryLanguageName} · ${project.fileCount} archivos · ${dateFmt.format(Date(project.lastModified))}",
+                                                color = colors.textSecondary,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (project.isSafTreeUri) {
+                                            Text("SAF", color = colors.accent, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                            } else {
+                                if (recentFiles.isEmpty()) EmptyRecent("Los archivos que abras aparecerán aquí.")
+                                recentFiles.take(5).forEachIndexed { index, ref ->
+                                    if (index > 0) HorizontalDivider(color = colors.border)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onSelectRecentFile(ref) }
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        LanguageBadge(LanguageId.fromFileName(ref.fileName))
+                                        Text(
+                                            text = ref.fileName,
+                                            color = colors.textPrimary,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            // Starter Templates
+            // Plantillas en carrusel: ocupan una fila en vez de toda la pantalla.
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "PLANTILLAS INICIALES",
-                        color = colors.textSecondary,
-                        style = MaterialTheme.typography.labelMedium
+                        text = "Crear desde plantilla",
+                        color = colors.textPrimary,
+                        style = MaterialTheme.typography.titleMedium
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        ProjectTemplate.entries.forEach { template ->
-                            Row(
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(ProjectTemplate.entries, key = { it.name }) { template ->
+                            val shape = RoundedCornerShape(14.dp)
+                            Column(
                                 modifier = Modifier
-                                    .widthIn(min = 160.dp, max = 280.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .width(156.dp)
+                                    .clip(shape)
                                     .background(colors.panel)
-                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+                                    .border(1.dp, colors.border, shape)
                                     .clickable { onCreateFromTemplate(template) }
-                                    .padding(12.dp)
-                                    .testTag("home_template_${template.name}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    .padding(14.dp)
+                                    .testTag("home_template_${template.name}")
                             ) {
                                 LanguageBadge(template.primaryLanguage)
-                                Column {
-                                    Text(
-                                        text = template.title,
-                                        color = colors.textPrimary,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = template.subtitle,
-                                        color = colors.textSecondary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Recent Projects
-            if (recentProjects.isNotEmpty()) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "PROYECTOS RECIENTES",
-                            color = colors.textSecondary,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        recentProjects.take(5).forEach { project ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.panel)
-                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                                    .clickable { onSelectProject(project) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = project.name,
-                                        color = colors.textPrimary,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${project.primaryLanguageName} · ${project.fileCount} archivos · ${dateFmt.format(Date(project.lastModified))}",
-                                        color = colors.textSecondary,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                if (project.isSafTreeUri) {
-                                    Text(
-                                        text = "SAF",
-                                        color = colors.accent,
-                                        style = MaterialTheme.typography.labelSmall
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Recent Files
-            if (recentFiles.isNotEmpty()) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "ARCHIVOS RECIENTES",
-                            color = colors.textSecondary,
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        recentFiles.take(5).forEach { ref ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.panel)
-                                    .border(1.dp, colors.border, RoundedCornerShape(8.dp))
-                                    .clickable { onSelectRecentFile(ref) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(Icons.Filled.History, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                LanguageBadge(LanguageId.fromFileName(ref.fileName))
+                                Spacer(modifier = Modifier.height(10.dp))
                                 Text(
-                                    text = ref.fileName,
+                                    text = template.title,
                                     color = colors.textPrimary,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 1,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    minLines = 2,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = template.subtitle,
+                                    color = colors.textSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    minLines = 2,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -371,40 +324,90 @@ fun HomeScreen(
 }
 
 @Composable
-private fun QuickActionButton(
+private fun HeaderAction(
     icon: ImageVector,
-    title: String,
-    subtitle: String,
+    description: String,
     testTag: String,
+    tint: Color,
     onClick: () -> Unit
 ) {
     val colors = LocalCodeXColors.current
-    Row(
+    Box(
         modifier = Modifier
-            .widthIn(min = 155.dp, max = 220.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.panelSecondary)
-            .border(1.dp, colors.border, RoundedCornerShape(8.dp))
+            .size(44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.panel)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = title, tint = colors.accent, modifier = Modifier.size(20.dp))
-        Column {
-            Text(
-                text = title,
-                color = colors.textPrimary,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1
-            )
-            Text(
-                text = subtitle,
-                color = colors.textSecondary,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1
-            )
-        }
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(22.dp))
     }
+}
+
+@Composable
+private fun QuickActionTile(
+    icon: ImageVector,
+    title: String,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalCodeXColors.current
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(colors.panelSecondary)
+            .border(1.dp, colors.border, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 12.dp)
+            .testTag(testTag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.accent, modifier = Modifier.size(24.dp))
+        Text(
+            text = title,
+            color = colors.textPrimary,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            minLines = 2,
+            maxLines = 2
+        )
+    }
+}
+
+@Composable
+private fun RecentTab(label: String, selected: Boolean, testTag: String, onClick: () -> Unit) {
+    val colors = LocalCodeXColors.current
+    val background by animateColorAsState(
+        if (selected) colors.accent.copy(alpha = 0.18f) else Color.Transparent,
+        label = "recentTabBackground"
+    )
+    val tint by animateColorAsState(
+        if (selected) colors.accent else colors.textSecondary,
+        label = "recentTabTint"
+    )
+    Text(
+        text = label,
+        color = tint,
+        style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun EmptyRecent(message: String) {
+    Text(
+        text = message,
+        color = LocalCodeXColors.current.textSecondary,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(14.dp)
+    )
 }
