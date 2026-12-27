@@ -1,0 +1,42 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;background:#202632;overflow:hidden;font-family:sans-serif}
+#s{position:relative;width:720px;height:420px;transform-origin:0 0}
+#s div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:pre-wrap}</style>
+<div id="s"></div>
+<script>
+const data=/*DATA*/null, s=document.getElementById('s');
+const fit=()=>s.style.transform='scale('+innerWidth/720+')'; onresize=fit; fit();
+const dim=(a,i)=>'calc('+a[i]*100+'% + '+a[i+1]+'px)';
+const side=v=>v=='Left'||v=='Top'?'flex-start':v=='Right'||v=='Bottom'?'flex-end':'center';
+function draw(n,parent,list){
+  if(n.c.startsWith('UI')||n.Visible===false)return;
+  const e=document.createElement('div'), st=e.style, kids=n.ch||[];
+  const mod=c=>kids.find(k=>k.c==c);
+  if(n.c=='ScreenGui'){st.inset='0';}
+  else{
+    const p=n.Position||[0,0,0,0], z=n.Size||[0,0,0,0], a=n.AnchorPoint||[0,0];
+    st.width=dim(z,0); st.height=dim(z,2);
+    if(list){st.position='relative';st.flexShrink=0;}
+    else{st.left=dim(p,0);st.top=dim(p,2);st.transform=`translate(${-a[0]*100}%,${-a[1]*100}%)`;}
+    const bg=n.BackgroundColor3||'rgb(163,162,165)';
+    st.background=bg.replace('rgb','rgba').replace(')',','+(1-(n.BackgroundTransparency||0))+')');
+    st.zIndex=n.ZIndex||1;
+    if(n.ClipsDescendants)st.overflow='hidden';
+    const c=mod('UICorner'); if(c){const r=c.CornerRadius||[0,8];st.borderRadius=r[0]>=.5?'9999px':r[1]+'px';}
+    const k=mod('UIStroke'); if(k)st.boxShadow=`0 0 0 ${k.Thickness||1}px ${k.Color||'#000'}`;
+    if(n.c.startsWith('Text')){
+      const t=document.createElement('span');
+      t.textContent=n.Text||n.PlaceholderText||''; e.appendChild(t);
+      st.color=n.TextColor3||'#000'; st.fontSize=(n.TextSize||14)+'px';
+      if(/Bold/.test(n.Font))st.fontWeight=700;
+      st.justifyContent=side(n.TextXAlignment); st.alignItems=side(n.TextYAlignment);
+    }
+  }
+  const l=mod('UIListLayout');
+  if(l){const h=l.FillDirection=='Horizontal';st.flexDirection=h?'row':'column';st.justifyContent='flex-start';st.alignItems='flex-start';st.gap=(l.Padding?l.Padding[1]:0)+'px';}
+  parent.appendChild(e);
+  [...kids].sort((a,b)=>l?(a.LayoutOrder||0)-(b.LayoutOrder||0):0).forEach(k=>draw(k,e,!!l));
+}
+(data.tree.length?data.tree:[]).forEach(g=>draw(g,s,false));
+if(!data.tree.length){s.style.color='#fff';s.textContent='El script no creó ninguna interfaz visible.';}
+</script>

@@ -1322,13 +1322,26 @@ class IdeViewModel(
             val errors = withContext(Dispatchers.Default) { LuauChecker.check(tab.content) }
             when {
                 errors == null -> logConsole(ConsoleLevel.ERROR, "Luau", "El analizador no está disponible en este dispositivo.")
-                errors.isEmpty() -> logConsole(ConsoleLevel.SUCCESS, "Luau", "Sin errores de sintaxis.")
+                errors.isEmpty() -> {
+                    logConsole(ConsoleLevel.SUCCESS, "Luau", "Sin errores de sintaxis.")
+                    if ("Instance.new" in tab.content) guiPreviewTab.value = tab
+                }
                 else -> {
                     logConsole(ConsoleLevel.ERROR, "Luau", "${errors.size} error(es) de sintaxis")
                     errors.take(50).forEach { logConsole(ConsoleLevel.ERROR, "Luau", it, tab.id) }
                 }
             }
         }
+    }
+
+    val guiPreviewTab = kotlinx.coroutines.flow.MutableStateFlow<EditorTab?>(null)
+
+    fun onPreviewResult(tab: EditorTab, logs: List<String>, error: String) {
+        logs.forEach { logConsole(ConsoleLevel.INFO, "Luau", it) }
+        if (error.isBlank()) return
+        val match = Regex("^script:(\\d+): (.*)", RegexOption.DOT_MATCHES_ALL).find(error)
+        if (match == null) logConsole(ConsoleLevel.ERROR, "Luau", error)
+        else logConsole(ConsoleLevel.ERROR, "Luau", "Línea ${match.groupValues[1]}, col 1: ${match.groupValues[2]}", tab.id)
     }
 
     /** Activa la pestaña del error y coloca el cursor en su línea. */

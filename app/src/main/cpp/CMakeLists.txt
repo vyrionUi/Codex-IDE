@@ -11,8 +11,8 @@ set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(luau URL https://github.com/luau-lang/luau/archive/refs/tags/0.738.tar.gz)
 FetchContent_MakeAvailable(luau)
 
-add_library(codexluau SHARED luau_check.cpp)
-target_link_libraries(codexluau Luau.Ast)
+add_library(codexluau SHARED luau_check.cpp luau_run.cpp)
+target_link_libraries(codexluau Luau.Ast Luau.Compiler Luau.VM)
 
 # Puente de Discord: solo si existe el AAR (lo indica Gradle).
 if(CODEX_DISCORD)

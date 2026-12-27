@@ -1,5 +1,6 @@
 package com.example
 
+import androidx.compose.runtime.collectAsState
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -304,6 +305,15 @@ fun CodeXIdeApp(
                         )
                     }
                     VerticalDivider(color = colors.border, thickness = 1.dp, modifier = Modifier.fillMaxHeight())
+                }
+
+                val previewTab by viewModel.guiPreviewTab.collectAsState()
+                previewTab?.let { tab ->
+                    com.example.ui.components.GuiPreviewDialog(
+                        source = tab.content,
+                        onResult = { logs, error -> viewModel.onPreviewResult(tab, logs, error) },
+                        onClose = { viewModel.guiPreviewTab.value = null }
+                    )
                 }
 
                 NavHost(

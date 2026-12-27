@@ -6,6 +6,13 @@ object LuauChecker {
 
     private external fun parse(source: ByteArray): ByteArray
 
+    private external fun run(prelude: ByteArray, script: ByteArray): ByteArray
+
+    /** JSON con la interfaz creada por el script en un Roblox simulado. */
+    fun preview(mock: String, script: String): String =
+        if (available) run(mock.toByteArray(), script.toByteArray()).decodeToString()
+        else """{"error":"Vista previa no disponible en este dispositivo"}"""
+
     /** null si la librería nativa no está disponible en este dispositivo. */
     fun check(source: String): List<String>? {
         if (!available) return null
