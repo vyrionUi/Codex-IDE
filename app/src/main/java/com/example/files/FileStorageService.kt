@@ -70,7 +70,7 @@ class FileStorageService(private val context: Context) {
 
     suspend fun createProjectFromTemplate(
         rawName: String,
-        template: ProjectTemplate
+        template: ProjectTemplate?
     ): Result<ProjectInfo> = withContext(Dispatchers.IO) {
         runCatching {
             val safeName = sanitizeFileName(rawName).ifBlank { "Proyecto_${System.currentTimeMillis()}" }
@@ -83,8 +83,8 @@ class FileStorageService(private val context: Context) {
             if (!targetDir.mkdirs()) {
                 error("No se pudo crear el directorio del proyecto.")
             }
-            val files = ProjectTemplateGenerator.generateFiles(targetDir.name, template)
-            files.forEach { (relPath, content) ->
+            // Sin plantilla el proyecto se crea vacío.
+            template?.let { ProjectTemplateGenerator.generateFiles(targetDir.name, it) }?.forEach { (relPath, content) ->
                 val outFile = File(targetDir, relPath)
                 outFile.parentFile?.mkdirs()
                 outFile.writeText(content, StandardCharsets.UTF_8)

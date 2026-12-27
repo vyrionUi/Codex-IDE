@@ -453,11 +453,11 @@ class IdeViewModel(
         }
     }
 
-    fun createProject(name: String, template: ProjectTemplate, onOpened: () -> Unit = {}) {
+    fun createProject(name: String, template: ProjectTemplate?, onOpened: () -> Unit = {}) {
         viewModelScope.launch {
             fileStorage.createProjectFromTemplate(name, template)
                 .onSuccess { project ->
-                    logConsole(ConsoleLevel.SUCCESS, "Proyecto", "Creado '${project.name}' (${template.title}).")
+                    logConsole(ConsoleLevel.SUCCESS, "Proyecto", "Creado '${project.name}' (${template?.title ?: "sin plantilla"}).")
                     openProjectInternal(project, closeExistingTabs = true)
                     onOpened()
                 }

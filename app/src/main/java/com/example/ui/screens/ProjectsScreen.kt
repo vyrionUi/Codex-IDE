@@ -28,6 +28,13 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,7 +42,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,7 +68,7 @@ import java.util.Locale
 fun ProjectsScreen(
     projects: List<ProjectInfo>,
     activeProject: ProjectInfo?,
-    onCreateProject: (String, ProjectTemplate) -> Unit,
+    onCreateProject: (String, ProjectTemplate?) -> Unit,
     onOpenProject: (ProjectInfo) -> Unit,
     onOpenSafFolder: () -> Unit,
     onImportZip: () -> Unit,
@@ -71,11 +77,12 @@ fun ProjectsScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCodeXColors.current
-    val dateFmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+    val dateFmt = SimpleDateFormat("dd/MM/yy HH:mm", Locale.getDefault())
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var projectToDelete by remember { mutableStateOf<ProjectInfo?>(null) }
     var newName by remember { mutableStateOf("") }
+    var useTemplate by remember { mutableStateOf(false) }
     var selectedTemplate by remember { mutableStateOf(ProjectTemplate.HTML_CSS_JS) }
 
     Box(
@@ -97,7 +104,7 @@ fun ProjectsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Explorador de Proyectos",
+                        text = "Proyectos",
                         color = colors.textPrimary,
                         style = MaterialTheme.typography.headlineSmall
                     )
@@ -111,6 +118,7 @@ fun ProjectsScreen(
                     onClick = {
                         newName = ""
                         selectedTemplate = ProjectTemplate.HTML_CSS_JS
+                        useTemplate = false
                         showCreateDialog = true
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
@@ -179,7 +187,7 @@ fun ProjectsScreen(
                                     shape = RoundedCornerShape(10.dp)
                                 )
                                 .clickable { onOpenProject(project) }
-                                .padding(14.dp)
+                                .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 4.dp)
                                 .testTag("project_card_${project.name}"),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -221,30 +229,33 @@ fun ProjectsScreen(
                                 }
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "${project.primaryLanguageName} · ${project.fileCount} archivo(s) · Modificado ${dateFmt.format(Date(project.lastModified))}",
+                                    text = "${project.primaryLanguageName} · ${project.fileCount} archivo(s)\n${dateFmt.format(Date(project.lastModified))}",
                                     color = colors.textSecondary,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
-                            IconButton(
-                                onClick = { onExportProjectZip(project) },
-                                modifier = Modifier.testTag("export_zip_${project.name}")
-                            ) {
-                                Icon(
-                                    Icons.Filled.FileDownload,
-                                    contentDescription = "Exportar ${project.name} a ZIP",
-                                    tint = colors.accent
-                                )
-                            }
-                            IconButton(
-                                onClick = { projectToDelete = project },
-                                modifier = Modifier.testTag("delete_project_${project.name}")
-                            ) {
-                                Icon(
-                                    Icons.Filled.Delete,
-                                    contentDescription = if (project.isSafTreeUri) "Desvincular carpeta" else "Eliminar proyecto",
-                                    tint = colors.textSecondary
-                                )
+                            Box {
+                                var menuOpen by remember { mutableStateOf(false) }
+                                IconButton(
+                                    onClick = { menuOpen = true },
+                                    modifier = Modifier.testTag("project_menu_${project.name}")
+                                ) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = "Opciones de ${project.name}", tint = colors.textSecondary)
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Exportar ZIP") },
+                                        leadingIcon = { Icon(Icons.Filled.FileDownload, contentDescription = null) },
+                                        onClick = { menuOpen = false; onExportProjectZip(project) },
+                                        modifier = Modifier.testTag("export_zip_${project.name}")
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (project.isSafTreeUri) "Desvincular" else "Eliminar", color = colors.error) },
+                                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = colors.error) },
+                                        onClick = { menuOpen = false; projectToDelete = project },
+                                        modifier = Modifier.testTag("delete_project_${project.name}")
+                                    )
+                                }
                             }
                         }
                     }
@@ -258,7 +269,10 @@ fun ProjectsScreen(
             onDismissRequest = { showCreateDialog = false },
             title = { Text("Nuevo Proyecto") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = newName,
                         onValueChange = { newName = it },
@@ -266,30 +280,52 @@ fun ProjectsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("new_project_name_input")
                     )
-                    Text(
-                        text = "Selecciona una plantilla:",
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ProjectTemplate.entries.forEach { template ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable { selectedTemplate = template }
-                                    .padding(vertical = 4.dp, horizontal = 4.dp)
-                                    .testTag("template_option_${template.name}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                RadioButton(
-                                    selected = selectedTemplate == template,
-                                    onClick = { selectedTemplate = template }
-                                )
-                                LanguageBadge(template.primaryLanguage)
-                                Column {
-                                    Text(template.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                                    Text(template.subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Usar plantilla", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                if (useTemplate) selectedTemplate.subtitle else "Se creará un proyecto vacío",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = useTemplate,
+                            onCheckedChange = { useTemplate = it },
+                            modifier = Modifier.testTag("use_template_switch")
+                        )
+                    }
+                    if (useTemplate) {
+                        ProjectTemplate.entries.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { template ->
+                                    val selected = selectedTemplate == template
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .border(
+                                                if (selected) 2.dp else 1.dp,
+                                                if (selected) colors.accent else colors.border,
+                                                RoundedCornerShape(10.dp)
+                                            )
+                                            .selectable(selected = selected, onClick = { selectedTemplate = template })
+                                            .padding(vertical = 8.dp, horizontal = 4.dp)
+                                            .testTag("template_option_${template.name}"),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        LanguageBadge(template.primaryLanguage)
+                                        Text(
+                                            text = when (template) {
+                                                ProjectTemplate.HTML_CSS_JS -> "Web completa"
+                                                else -> template.title.removePrefix("Proyecto ")
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -299,8 +335,8 @@ fun ProjectsScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        val finalName = newName.trim().ifBlank { "Proyecto_${selectedTemplate.primaryLanguage.badgeText}" }
-                        onCreateProject(finalName, selectedTemplate)
+                        val finalName = newName.trim().ifBlank { if (useTemplate) "Proyecto_${selectedTemplate.primaryLanguage.badgeText}" else "Proyecto" }
+                        onCreateProject(finalName, if (useTemplate) selectedTemplate else null)
                         showCreateDialog = false
                     },
                     modifier = Modifier.testTag("confirm_create_project_btn")
