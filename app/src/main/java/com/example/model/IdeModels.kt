@@ -381,7 +381,8 @@ data class ConsoleEntry(
     val timestamp: String,
     val level: ConsoleLevel,
     val source: String,
-    val message: String
+    val message: String,
+    val tabId: String? = null
 )
 
 data class SearchMatch(

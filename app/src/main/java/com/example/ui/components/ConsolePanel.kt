@@ -60,6 +60,7 @@ fun ConsolePanel(
     onRunOrValidate: () -> Unit,
     onClear: () -> Unit,
     onClose: (() -> Unit)? = null,
+    onEntryClick: (ConsoleEntry) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCodeXColors.current
@@ -209,6 +210,7 @@ fun ConsolePanel(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(6.dp))
                             .background(colors.background.copy(alpha = 0.65f))
+                            .clickable(enabled = entry.tabId != null) { onEntryClick(entry) }
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -236,6 +238,9 @@ fun ConsolePanel(
                                 fontFamily = JetBrainsMonoFontFamily,
                                 fontSize = 12.sp
                             )
+                            if (entry.tabId != null) {
+                                Text("Toca para ir a la línea", color = colors.accent, fontSize = 11.sp)
+                            }
                         }
                     }
                 }

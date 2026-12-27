@@ -20,6 +20,7 @@ fun ConsoleScreen(
     entries: List<ConsoleEntry>,
     activeTab: EditorTab?,
     onRunOrValidate: () -> Unit,
+    onEntryClick: (com.example.model.ConsoleEntry) -> Unit = {},
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -42,6 +43,7 @@ fun ConsoleScreen(
                 onRunOrValidate = onRunOrValidate,
                 onClear = onClear,
                 onClose = null,
+                onEntryClick = onEntryClick,
                 modifier = Modifier.fillMaxSize()
             )
         }

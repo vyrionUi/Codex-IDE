@@ -1295,7 +1295,7 @@ class IdeViewModel(
             }
             ExecutionCapability.EXTERNAL_TOOLCHAIN_REQUIRED -> {
                 if (tab.language == LanguageId.LUA || tab.language == LanguageId.LUAU) {
-                    checkLuau(tab.content)
+                    checkLuau(tab)
                     return
                 }
                 val report = CodeValidator.validate(tab.language, tab.content)
@@ -1314,19 +1314,38 @@ class IdeViewModel(
         }
     }
 
-    private fun checkLuau(source: String) {
+    private fun checkLuau(tab: EditorTab) {
         setConsoleDrawerOpen(true)
+        // Quita los resultados anteriores para no mezclar errores ya corregidos.
+        _uiState.update { s -> s.copy(consoleEntries = s.consoleEntries.filterNot { it.source == "Luau" }) }
         viewModelScope.launch {
-            val errors = withContext(Dispatchers.Default) { LuauChecker.check(source) }
+            val errors = withContext(Dispatchers.Default) { LuauChecker.check(tab.content) }
             when {
                 errors == null -> logConsole(ConsoleLevel.ERROR, "Luau", "El analizador no está disponible en este dispositivo.")
                 errors.isEmpty() -> logConsole(ConsoleLevel.SUCCESS, "Luau", "Sin errores de sintaxis.")
                 else -> {
                     logConsole(ConsoleLevel.ERROR, "Luau", "${errors.size} error(es) de sintaxis")
-                    errors.take(50).forEach { logConsole(ConsoleLevel.ERROR, "Luau", it) }
+                    errors.take(50).forEach { logConsole(ConsoleLevel.ERROR, "Luau", it, tab.id) }
                 }
             }
         }
+    }
+
+    /** Activa la pestaña del error y coloca el cursor en su línea. */
+    fun openError(entry: ConsoleEntry): Boolean {
+        val match = Regex("^Línea (\\d+), col (\\d+)").find(entry.message) ?: return false
+        if (_uiState.value.openTabs.none { it.id == entry.tabId }) {
+            logConsole(ConsoleLevel.WARN, "Consola", "Ese archivo ya no está abierto.")
+            return false
+        }
+        _uiState.update {
+            it.copy(
+                activeTabId = entry.tabId,
+                pendingJumpLine = match.groupValues[1].toInt(),
+                pendingJumpColumn = match.groupValues[2].toInt()
+            )
+        }
+        return true
     }
 
     private fun resolveWebPreviewEntry(tab: EditorTab): String {
@@ -1435,13 +1454,14 @@ class IdeViewModel(
         if (!visible) editorController.stopSearch()
     }
 
-    fun logConsole(level: ConsoleLevel, source: String, message: String) {
+    fun logConsole(level: ConsoleLevel, source: String, message: String, tabId: String? = null) {
         val entry = ConsoleEntry(
             id = ++consoleIdCounter,
             timestamp = timeFormat.format(Date()),
             level = level,
             source = source,
-            message = message
+            message = message,
+            tabId = tabId
         )
         _uiState.update { state ->
             val capped = (state.consoleEntries + entry).takeLast(500)

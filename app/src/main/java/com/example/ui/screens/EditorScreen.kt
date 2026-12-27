@@ -90,6 +90,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun EditorScreen(
+    onConsoleEntryClick: (com.example.model.ConsoleEntry) -> Unit = {},
     uiState: IdeUiState,
     preferences: IdePreferences,
     isExpandedWidth: Boolean,
@@ -384,7 +385,8 @@ fun EditorScreen(
                                 activeTab = activeTab,
                                 onRunOrValidate = onRunOrValidate,
                                 onClear = onClearConsole,
-                                onClose = onToggleConsole
+                                onClose = onToggleConsole,
+                                onEntryClick = onConsoleEntryClick
                             )
                         }
                     }

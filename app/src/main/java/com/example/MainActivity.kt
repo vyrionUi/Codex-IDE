@@ -370,6 +370,7 @@ fun CodeXIdeApp(
 
                     composable<IdeRoute.Editor> {
                         EditorScreen(
+                            onConsoleEntryClick = { viewModel.openError(it) },
                             uiState = uiState,
                             preferences = preferences,
                             isExpandedWidth = isExpandedWidth,
@@ -438,6 +439,7 @@ fun CodeXIdeApp(
 
                     composable<IdeRoute.Console> {
                         ConsoleScreen(
+                            onEntryClick = { if (viewModel.openError(it)) navigateTopLevel(IdeRoute.Editor) },
                             entries = uiState.consoleEntries,
                             activeTab = uiState.activeTab,
                             onRunOrValidate = {
