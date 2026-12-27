@@ -24,6 +24,7 @@ import com.example.model.EditorThemePreset
 import com.example.model.IdePreferences
 import com.example.model.LanguageId
 import com.example.ui.theme.toAndroidTypeface
+import com.example.editor.VyrionCodeEditor
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
@@ -80,7 +81,7 @@ fun SoraEditorView(
     AndroidView(
         modifier = modifier.testTag("sora_code_editor"),
         factory = { ctx ->
-            CodeEditor(ctx).apply {
+            VyrionCodeEditor(ctx).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
