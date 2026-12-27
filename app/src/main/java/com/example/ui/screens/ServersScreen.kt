@@ -49,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +113,7 @@ fun ServersScreen(
     var deleteTarget by remember { mutableStateOf<HubMeta?>(null) }
     var unprotectTarget by remember { mutableStateOf<HubMeta?>(null) }
     var showElevate by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val now by produceState(System.currentTimeMillis(), state.elevatedUntil) {
@@ -157,7 +159,7 @@ fun ServersScreen(
                 .widthIn(max = 900.dp)
                 .align(Alignment.TopCenter),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -186,17 +188,16 @@ fun ServersScreen(
             item { ConnectionCard(state, elevated, remainingMs, onOpenSettings, onActivate = { showElevate = true }, onLeave = onLeaveElevation) }
 
             if (state.isConnected) {
-                item { StatsRow(state.hubs) }
-
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Hubs",
-                            color = Foam,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text("Hubs", color = Foam, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${state.hubs.size} en total · ${state.hubs.count { it.isProtected }} protegidos · ${formatBytes(state.hubs.sumOf { it.size })}",
+                                color = Mist,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                         Button(
                             onClick = { showPublish = true },
                             colors = ButtonDefaults.buttonColors(containerColor = Sky, contentColor = Color.Black),
@@ -205,7 +206,7 @@ fun ServersScreen(
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
-                            Text("Publicar hub")
+                            Text("Publicar")
                         }
                     }
                 }
@@ -214,7 +215,21 @@ fun ServersScreen(
                     item { Text("Todavía no hay hubs en el servidor.", color = Mist, style = MaterialTheme.typography.bodyMedium) }
                 }
 
-                items(state.hubs, key = { it.filename }) { hub ->
+                if (state.hubs.isNotEmpty()) {
+                    item {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = { Text("Buscar hub", color = Mist) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = oceanFieldColors(),
+                            modifier = Modifier.fillMaxWidth().testTag("servers_search")
+                        )
+                    }
+                }
+
+                items(state.hubs.filter { it.filename.contains(query.trim(), ignoreCase = true) }, key = { it.filename }) { hub ->
                     HubCard(
                         hub = hub,
                         editors = state.otherEditors[hub.filename].orEmpty(),
@@ -365,7 +380,7 @@ private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> 
             .clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF0B2E4A), Color(0xFF04121F))))
             .border(1.dp, Brush.linearGradient(listOf(Sky.copy(alpha = 0.55f), Ocean.copy(alpha = 0.12f))), shape)
-            .padding(16.dp)
+            .padding(12.dp)
     ) { content() }
 }
 
@@ -436,30 +451,6 @@ private fun ConnectionCard(
 }
 
 @Composable
-private fun StatsRow(hubs: List<HubMeta>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-        StatChip("Hubs", hubs.size.toString(), Modifier.weight(1f))
-        StatChip("Protegidos", hubs.count { it.isProtected }.toString(), Modifier.weight(1f))
-        StatChip("Tamaño", formatBytes(hubs.sumOf { it.size }), Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun StatChip(title: String, value: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(Ocean.copy(alpha = 0.18f))
-            .border(1.dp, Sky.copy(alpha = 0.3f), shape)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
-    ) {
-        Text(value, color = SkyLight, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-        Text(title, color = Mist, style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-@Composable
 private fun Badge(text: String, color: Color, icon: ImageVector? = null) {
     Row(
         modifier = Modifier
@@ -507,51 +498,30 @@ private fun HubCard(
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (hub.isProtected) Badge("Protegido", Sky, Icons.Filled.Lock)
-                if (readOnly) Badge("Solo lectura", Amber)
-                if (editors.isNotEmpty()) Badge("Editando: ${editors.joinToString()}", SkyLight)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = onOpen,
-                    border = BorderStroke(1.dp, Sky),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (hub.isProtected) Badge("Protegido", Sky, Icons.Filled.Lock)
+                    if (readOnly) Badge("Solo lectura", Amber)
+                    if (editors.isNotEmpty()) Badge("Editando: ${editors.joinToString()}", SkyLight)
+                }
+                TextButton(onClick = onOpen) {
                     Icon(Icons.Filled.Edit, contentDescription = null, tint = Sky, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.size(4.dp))
                     Text("Abrir", color = Sky, maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = onToggleProtect,
-                    enabled = !readOnly,
-                    border = BorderStroke(1.dp, if (readOnly) Mist.copy(alpha = 0.3f) else Ocean),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
+                IconButton(onClick = onToggleProtect, enabled = !readOnly) {
                     Icon(
                         if (hub.isProtected) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                        contentDescription = null,
-                        tint = SkyLight,
-                        modifier = Modifier.size(16.dp)
+                        contentDescription = if (hub.isProtected) "Desproteger" else "Proteger",
+                        tint = if (readOnly) Mist.copy(alpha = 0.3f) else SkyLight
                     )
-                    Spacer(Modifier.size(4.dp))
-                    Text(if (hub.isProtected) "Desproteger" else "Proteger", color = SkyLight, maxLines = 1)
                 }
-                OutlinedButton(
-                    onClick = onDelete,
-                    enabled = !readOnly,
-                    border = BorderStroke(1.dp, if (readOnly) Mist.copy(alpha = 0.3f) else Coral.copy(alpha = 0.7f)),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, tint = Coral, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.size(4.dp))
-                    Text("Borrar", color = Coral, maxLines = 1)
+                IconButton(onClick = onDelete, enabled = !readOnly) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Borrar",
+                        tint = if (readOnly) Mist.copy(alpha = 0.3f) else Coral
+                    )
                 }
             }
         }

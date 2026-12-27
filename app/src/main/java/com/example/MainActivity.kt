@@ -157,6 +157,12 @@ fun CodeXIdeApp(
     var pendingExportProject by remember { mutableStateOf<ProjectInfo?>(null) }
 
     fun navigateTopLevel(route: IdeRoute) {
+        // Inicio es el destino inicial: se vuelve a él sacando lo que haya encima.
+        // Con navigate + restoreState se restauraba Servidores/Acerca al instante.
+        if (route == IdeRoute.Home) {
+            navController.popBackStack(navController.graph.findStartDestination().id, inclusive = false)
+            return
+        }
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
