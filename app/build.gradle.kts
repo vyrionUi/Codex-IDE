@@ -50,24 +50,19 @@ android {
     // Esquema del redirect OAuth de Discord: discord-<APPLICATION_ID>
     manifestPlaceholders["discordRedirectScheme"] = "discord-" + discordAppId.ifEmpty { "0" }
 
-    if (hasDiscordSdk) {
-      // Solo las ABIs indicadas (por defecto arm64-v8a); cámbialo con -PdiscordAbis=arm64-v8a,x86_64
-      ndk { abiFilters += discordAbis }
-      externalNativeBuild {
-        cmake {
-          cppFlags += "-std=c++20"
-          arguments += "-DANDROID_STL=c++_shared"
-        }
+    ndk { abiFilters += if (hasDiscordSdk) discordAbis else listOf("arm64-v8a", "armeabi-v7a") }
+    externalNativeBuild {
+      cmake {
+        arguments += "-DANDROID_STL=c++_shared"
+        if (hasDiscordSdk) arguments += "-DCODEX_DISCORD=ON"
       }
     }
   }
 
-  if (hasDiscordSdk) {
-    externalNativeBuild {
-      cmake {
-        path = file("src/main/cpp/CMakeLists.txt")
-        version = "3.22.1"
-      }
+  externalNativeBuild {
+    cmake {
+      path = file("src/main/cpp/CMakeLists.txt")
+      version = "3.22.1"
     }
   }
 

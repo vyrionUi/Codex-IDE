@@ -1,13 +1,23 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(codexdiscord LANGUAGES CXX)
+project(codexnative LANGUAGES C CXX)
 
-# El Discord Social SDK exige C++20 (ver docs.discord.com → Platform Compatibility).
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Este CMake solo lo invoca Gradle cuando existe app/libs/discord_partner_sdk.aar.
-# El AAR se incluye como dependencia con Prefab habilitado (buildFeatures.prefab = true).
-find_package(discord_partner_sdk REQUIRED CONFIG)
+# Parser oficial de Luau (MIT, https://github.com/luau-lang/luau), versión fijada.
+include(FetchContent)
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(luau URL https://github.com/luau-lang/luau/archive/refs/tags/0.738.tar.gz)
+FetchContent_MakeAvailable(luau)
 
-add_library(codexdiscord SHARED discord_bridge.cpp)
-target_link_libraries(codexdiscord discord_partner_sdk::discord_partner_sdk log)
+add_library(codexluau SHARED luau_check.cpp)
+target_link_libraries(codexluau Luau.Ast)
+
+# Puente de Discord: solo si existe el AAR (lo indica Gradle).
+if(CODEX_DISCORD)
+    find_package(discord_partner_sdk REQUIRED CONFIG)
+    add_library(codexdiscord SHARED discord_bridge.cpp)
+    set_target_properties(codexdiscord PROPERTIES CXX_STANDARD 20)
+    target_link_libraries(codexdiscord discord_partner_sdk::discord_partner_sdk log)
+endif()

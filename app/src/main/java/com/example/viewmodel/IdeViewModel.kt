@@ -1,5 +1,6 @@
 package com.example.viewmodel
 
+import com.example.editor.LuauChecker
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -1293,6 +1294,10 @@ class IdeViewModel(
                 setConsoleDrawerOpen(true)
             }
             ExecutionCapability.EXTERNAL_TOOLCHAIN_REQUIRED -> {
+                if (tab.language == LanguageId.LUA || tab.language == LanguageId.LUAU) {
+                    checkLuau(tab.content)
+                    return
+                }
                 val report = CodeValidator.validate(tab.language, tab.content)
                 logConsole(
                     if (report.isSuccess) ConsoleLevel.INFO else ConsoleLevel.WARN,
@@ -1305,6 +1310,21 @@ class IdeViewModel(
                     "${tab.language.displayName}: ${tab.language.executionCapability.detail}"
                 )
                 setConsoleDrawerOpen(true)
+            }
+        }
+    }
+
+    private fun checkLuau(source: String) {
+        setConsoleDrawerOpen(true)
+        viewModelScope.launch {
+            val errors = withContext(Dispatchers.Default) { LuauChecker.check(source) }
+            when {
+                errors == null -> logConsole(ConsoleLevel.ERROR, "Luau", "El analizador no está disponible en este dispositivo.")
+                errors.isEmpty() -> logConsole(ConsoleLevel.SUCCESS, "Luau", "Sin errores de sintaxis.")
+                else -> {
+                    logConsole(ConsoleLevel.ERROR, "Luau", "${errors.size} error(es) de sintaxis")
+                    errors.take(50).forEach { logConsole(ConsoleLevel.ERROR, "Luau", it) }
+                }
             }
         }
     }

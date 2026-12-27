@@ -26,3 +26,5 @@
 -keep class com.example.discord.DiscordNativeBridge { native <methods>; }
 -keep class com.discord.socialsdk.** { *; }
 -dontwarn com.discord.socialsdk.**
+
+-keep class com.example.editor.LuauChecker { native <methods>; }
