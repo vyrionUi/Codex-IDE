@@ -43,7 +43,13 @@ fun GuiPreviewDialog(
             val page = html
             if (page == null) Text("Generando…") else AndroidView(
                 factory = { WebView(it).apply { settings.javaScriptEnabled = true } },
-                update = { it.loadDataWithBaseURL(null, page, "text/html", "utf-8", null) },
+                update = {
+                    // Solo recarga si cambió, para no perder la pestaña elegida.
+                    if (it.tag != page) {
+                        it.tag = page
+                        it.loadDataWithBaseURL(null, page, "text/html", "utf-8", null)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth().height(260.dp)
             )
         },

@@ -33,11 +33,20 @@ function draw(n,parent,list){
   }
   const l=mod('UIListLayout');
   if(l){const h=l.FillDirection=='Horizontal';st.flexDirection=h?'row':'column';st.justifyContent='flex-start';st.alignItems='flex-start';st.gap=(l.Padding?l.Padding[1]:0)+'px';}
+  if(n.Scroll)st.overflowY='auto';
+  if(n.TabButton){e.dataset.tab=n.TabButton;e.onclick=()=>show(e.parentElement.parentElement,n.TabButton);}
+  if(n.Page)e.dataset.page=n.Page;
   parent.appendChild(e);
   [...kids].sort((a,b)=>l?(a.LayoutOrder||0)-(b.LayoutOrder||0):0).forEach(k=>draw(k,e,!!l));
 }
 (data.tree.length?data.tree:[]).forEach(g=>draw(g,s,false));
 if(!data.tree.length){s.style.color='#fff';s.textContent='El script no creó ninguna interfaz visible.';}
+// Muestra una pestaña de la ventana y marca su botón.
+function show(win,i){
+  win.querySelectorAll('[data-page]').forEach(p=>p.style.display=p.dataset.page==i?'':'none');
+  win.querySelectorAll('[data-tab]').forEach(b=>{const on=b.dataset.tab==i;b.style.background=on?'#d2d2d2':'#464646';b.style.color=on?'#323232':'#f0f0f0';});
+}
+s.querySelectorAll('[data-tab="1"]').forEach(b=>show(b.parentElement.parentElement,1));
 // Encuadra la interfaz completa, sin recortes, en el tamaño disponible.
 function fit(){
   s.style.transform='none';

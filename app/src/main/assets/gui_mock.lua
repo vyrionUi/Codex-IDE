@@ -82,7 +82,10 @@ function methods.GetService(_, name)
   if not services[name] then services[name] = new(name) end
   return services[name]
 end
-function methods.HttpGet() error("las librerías externas (HttpGet) todavía no se pueden previsualizar", 0) end
+function methods.HttpGet(_, url)
+  if string.find(string.lower(tostring(url)), "rayfield", 1, true) then return url end
+  error("esta librería externa todavía no se puede previsualizar", 0)
+end
 game = new("DataModel")
 workspace = new("Workspace")
 local player = new("Player")
@@ -93,6 +96,147 @@ function gethui() return hidden end
 local function call(f, ...) local ok, e = pcall(f, ...) if not ok then print(e) end end
 task = { wait = function() return 0 end, spawn = call, defer = call, delay = function() end }
 wait, spawn, delay = task.wait, task.spawn, task.delay
+
+-- Imitación visual de Rayfield (no se descarga la librería real).
+local white, grey = rgb(240, 240, 240), rgb(160, 160, 160)
+local function make(class, parent, props)
+  local o = new(class, parent)
+  for k, v in props do o[k] = v end
+  return o
+end
+local function box(parent, x, y, size, color, radius)
+  local f = make("Frame", parent, { Position = udim2(0, x, 0, y), Size = size, BackgroundColor3 = color })
+  if radius then make("UICorner", f, { CornerRadius = UDim.new(0, radius) }) end
+  return f
+end
+local function label(parent, content, position, size, extra)
+  local t = make("TextLabel", parent, { Text = tostring(content or ""), Position = position, Size = size,
+    BackgroundTransparency = 1, TextColor3 = white, TextSize = 13, TextXAlignment = "Left" })
+  for k, v in extra or {} do t[k] = v end
+  return t
+end
+local function lenient(t)
+  return setmetatable(t, { __index = function() return function() end end })
+end
+local function row(page, name, height)
+  local f = box(page, 0, 0, udim2(1, 0, 0, height or 36), rgb(35, 35, 35), 6)
+  make("UIStroke", f, { Color = rgb(50, 50, 50), Thickness = 1 })
+  local title = label(f, name, udim2(0, 10, 0, 0), udim2(0.6, 0, 0, 36))
+  return f, title
+end
+local function right(parent, content)
+  return label(parent, content, udim2(0.5, -10, 0, 0), udim2(0.5, 0, 0, 36), { TextXAlignment = "Right", TextColor3 = grey })
+end
+
+local function makeTab(page)
+  local Tab = {}
+  function Tab:CreateSection(name)
+    local t = label(page, name, udim2(), udim2(1, 0, 0, 18), { TextColor3 = grey, TextSize = 12 })
+    return lenient({ Set = function(_, v) t.Text = tostring(v) end })
+  end
+  function Tab:CreateDivider() box(page, 0, 0, udim2(1, 0, 0, 2), rgb(60, 60, 60)) return lenient({}) end
+  function Tab:CreateLabel(name)
+    local _, t = row(page, name)
+    t.Size = udim2(1, -20, 0, 36)
+    return lenient({ Set = function(_, v) t.Text = tostring(v) end })
+  end
+  function Tab:CreateParagraph(c)
+    local f, t = row(page, c.Title, 62)
+    t.Size = udim2(1, -20, 0, 26)
+    local body = label(f, c.Content, udim2(0, 10, 0, 24), udim2(1, -20, 0, 34), { TextColor3 = grey, TextSize = 12 })
+    return lenient({ Set = function(_, v) t.Text = v.Title body.Text = v.Content end })
+  end
+  function Tab:CreateButton(c)
+    local f, t = row(page, c.Name)
+    right(f, "›")
+    return lenient({ Set = function(_, v) t.Text = tostring(v) end })
+  end
+  function Tab:CreateToggle(c)
+    local f = row(page, c.Name)
+    local track = box(f, 0, 0, udim2(0, 40, 0, 20), rgb(60, 60, 60), 10)
+    track.Position = udim2(1, -50, 0, 8)
+    local knob = box(track, 3, 3, udim2(0, 14, 0, 14), white, 7)
+    local function set(_, on)
+      knob.Position = udim2(0, on and 23 or 3, 0, 3)
+      track.BackgroundColor3 = on and rgb(0, 146, 214) or rgb(60, 60, 60)
+    end
+    set(nil, c.CurrentValue)
+    return lenient({ CurrentValue = c.CurrentValue, Set = set })
+  end
+  function Tab:CreateSlider(c)
+    local f = row(page, c.Name, 52)
+    local value = right(f, "")
+    local bar = box(f, 10, 36, udim2(1, -20, 0, 8), rgb(60, 60, 60), 4)
+    local fill = box(bar, 0, 0, udim2(0, 0, 1, 0), rgb(50, 138, 220), 4)
+    local low, high = c.Range[1], c.Range[2]
+    local function set(_, v)
+      value.Text = tostring(v) .. " " .. (c.Suffix or "")
+      fill.Size = udim2(math.clamp((v - low) / math.max(high - low, 1e-9), 0, 1), 0, 1, 0)
+    end
+    set(nil, c.CurrentValue or low)
+    return lenient({ CurrentValue = c.CurrentValue, Set = set })
+  end
+  function Tab:CreateDropdown(c)
+    local f = row(page, c.Name)
+    local value = right(f, "")
+    local function set(_, v)
+      if type(v) == "table" then v = table.concat(v, ", ") end
+      value.Text = tostring(v or "") .. "  ▾"
+    end
+    set(nil, c.CurrentOption)
+    return lenient({ CurrentOption = c.CurrentOption, Set = set })
+  end
+  function Tab:CreateInput(c)
+    local f = row(page, c.Name)
+    local field = box(f, 0, 0, udim2(0.4, 0, 0, 24), rgb(25, 25, 25), 5)
+    field.Position = udim2(0.6, -8, 0, 6)
+    label(field, c.CurrentValue ~= nil and c.CurrentValue ~= "" and c.CurrentValue or c.PlaceholderText,
+      udim2(0, 6, 0, 0), udim2(1, -12, 1, 0), { TextColor3 = grey, TextSize = 12 })
+    return lenient({})
+  end
+  function Tab:CreateKeybind(c) local f = row(page, c.Name) right(f, c.CurrentKeybind) return lenient({}) end
+  function Tab:CreateColorPicker(c)
+    local f = row(page, c.Name)
+    local swatch = box(f, 0, 0, udim2(0, 30, 0, 20), c.Color or white, 4)
+    swatch.Position = udim2(1, -40, 0, 8)
+    return lenient({})
+  end
+  return lenient(Tab)
+end
+
+local Rayfield = lenient({ Flags = {} })
+function Rayfield:CreateWindow(config)
+  local gui = new("ScreenGui", hidden)
+  local main = box(gui, 0, 0, udim2(0, 500, 0, 260), rgb(25, 25, 25), 10)
+  main.AnchorPoint = Vector2.new(0.5, 0.5)
+  main.Position = udim2(0.5, 0, 0.5, 0)
+  label(main, config.Name, udim2(0, 14, 0, 0), udim2(1, -50, 0, 38), { TextSize = 15, Font = "GothamBold" })
+  label(main, "✕", udim2(1, -34, 0, 0), udim2(0, 30, 0, 38))
+  local bar = box(main, 10, 38, udim2(1, -20, 0, 28), white)
+  bar.BackgroundTransparency = 1
+  make("UIListLayout", bar, { FillDirection = "Horizontal", Padding = UDim.new(0, 6) })
+  local count = 0
+  local Window = {}
+  function Window:CreateTab(name)
+    count += 1
+    local button = make("TextButton", bar, { Text = tostring(name), Size = udim2(0, 100, 1, 0), TextSize = 12,
+      TextColor3 = white, BackgroundColor3 = rgb(70, 70, 70), TabButton = count })
+    make("UICorner", button, { CornerRadius = UDim.new(1, 0) })
+    local page = box(main, 10, 72, udim2(1, -20, 1, -80), white)
+    page.BackgroundTransparency = 1
+    page.Page = count
+    page.Scroll = true
+    make("UIListLayout", page, { Padding = UDim.new(0, 6) })
+    return makeTab(page)
+  end
+  return lenient(Window)
+end
+function loadstring(source)
+  if string.find(string.lower(tostring(source)), "rayfield", 1, true) then
+    return function() return Rayfield end
+  end
+  return nil, "loadstring no está disponible en la vista previa"
+end
 
 local function str(s)
   return '"' .. string.gsub(tostring(s), '[%c"\\]', function(c) return string.format("\\u%04x", string.byte(c)) end) .. '"'
