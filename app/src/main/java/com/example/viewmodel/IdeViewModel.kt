@@ -1324,7 +1324,7 @@ class IdeViewModel(
                 errors == null -> logConsole(ConsoleLevel.ERROR, "Luau", "El analizador no está disponible en este dispositivo.")
                 errors.isEmpty() -> {
                     logConsole(ConsoleLevel.SUCCESS, "Luau", "Sin errores de sintaxis.")
-                    if ("Instance.new" in tab.content || tab.content.contains("rayfield", ignoreCase = true)) guiPreviewTab.value = tab
+                    if ("Instance.new" in tab.content || tab.content.contains("rayfield", ignoreCase = true) || tab.content.contains("vyrion", ignoreCase = true)) guiPreviewTab.value = tab
                 }
                 else -> {
                     logConsole(ConsoleLevel.ERROR, "Luau", "${errors.size} error(es) de sintaxis")

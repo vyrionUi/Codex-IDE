@@ -83,7 +83,8 @@ function methods.GetService(_, name)
   return services[name]
 end
 function methods.HttpGet(_, url)
-  if string.find(string.lower(tostring(url)), "rayfield", 1, true) then return url end
+  local u = string.lower(tostring(url))
+  if string.find(u, "rayfield", 1, true) or string.find(u, "vyrion", 1, true) then return url end
   error("esta librería externa todavía no se puede previsualizar", 0)
 end
 game = new("DataModel")
@@ -244,7 +245,62 @@ function Rayfield:CreateWindow(config)
   end
   return lenient(Window)
 end
+-- Imitación visual de VyrionUI: reutiliza los controles anteriores con sus nombres y opciones.
+local VyrionUI = lenient({ Flags = {} })
+local function adapt(source)
+  local o = {}
+  if type(source) == "table" then for k, v in source do o[k] = v end else o.Name = source end
+  o.Name = o.Name or o.Title or o.Text
+  o.Range = o.Range or { o.Min or 0, o.Max or 100 }
+  o.Increment = o.Increment or o.Step
+  if o.CurrentValue == nil then o.CurrentValue = o.Default end
+  if o.CurrentValue == nil then o.CurrentValue = o.Value end
+  o.CurrentOption = o.CurrentOption or o.Default or o.Value
+  o.Options = o.Options or o.Values
+  if o.MultipleOptions == nil then o.MultipleOptions = o.Multi end
+  o.Content = o.Content or o.Desc or o.Description
+  return o
+end
+local function vyrionTab(inner)
+  local Tab = {}
+  local function alias(name, fn)
+    Tab[name] = fn
+    Tab["Create" .. name] = fn
+  end
+  for _, name in { "Toggle", "Slider", "Dropdown", "Button", "Input", "Paragraph", "ColorPicker" } do
+    alias(name, function(_, opts) return inner["Create" .. name](inner, adapt(opts)) end)
+  end
+  alias("Keybind", function(_, opts)
+    local o = adapt(opts)
+    local key = o.CurrentKeybind or o.CurrentValue
+    o.CurrentKeybind = type(key) == "table" and key.Name or key
+    return inner:CreateKeybind(o)
+  end)
+  alias("Section", function(_, v) return inner:CreateSection(adapt(v).Name) end)
+  alias("Label", function(_, v) return inner:CreateLabel(adapt(v).Name) end)
+  alias("Divider", function() return inner:CreateDivider() end)
+  for _, name in { "Stepper", "Progress" } do
+    alias(name, function(_, opts)
+      local o = adapt(opts)
+      return inner:CreateLabel(tostring(o.Name) .. ": " .. tostring(o.CurrentValue or 0))
+    end)
+  end
+  return lenient(Tab)
+end
+function VyrionUI.CreateWindow(_, opts)
+  local window = Rayfield:CreateWindow({ Name = adapt(opts).Name or "VyrionUI" })
+  guis[#guis].Vyrion = true
+  local Window = {}
+  function Window:Tab(o) return vyrionTab(window:CreateTab(adapt(o).Name or "Tab")) end
+  Window.CreateTab = Window.Tab
+  return lenient(Window)
+end
+VyrionUI.Window = VyrionUI.CreateWindow
+
 function loadstring(source)
+  if string.find(string.lower(tostring(source)), "vyrion", 1, true) then
+    return function() return VyrionUI end
+  end
   if string.find(string.lower(tostring(source)), "rayfield", 1, true) then
     return function() return Rayfield end
   end
@@ -265,20 +321,30 @@ local function json(v)
   for k, x in v do table.insert(out, str(k) .. ":" .. json(x)) end
   return "{" .. table.concat(out, ",") .. "}"
 end
-local function node(o)
+-- Colores del tema Vyrion en lugar de los de Rayfield.
+local vyrionColors = {
+  ["rgb(25,25,25)"] = "rgb(12,14,12)", ["rgb(35,35,35)"] = "rgb(16,20,17)", ["rgb(50,50,50)"] = "rgb(28,44,31)",
+  ["rgb(55,55,55)"] = "rgb(28,44,31)", ["rgb(70,70,70)"] = "rgb(32,44,34)", ["rgb(60,60,60)"] = "rgb(32,44,34)",
+  ["rgb(50,110,160)"] = "rgb(50,105,65)", ["rgb(33,52,68)"] = "rgb(12,28,18)", ["rgb(50,138,220)"] = "rgb(30,140,95)",
+  ["rgb(0,146,214)"] = "rgb(50,230,150)", ["rgb(240,240,240)"] = "rgb(235,248,238)", ["rgb(160,160,160)"] = "rgb(115,145,125)",
+}
+local function node(o, vyrion)
+  vyrion = vyrion or o.props.Vyrion
   local n = { c = o.ClassName }
   for k, v in o.props do
     local t = typeof(v)
     if k == "Parent" then continue
     elseif t == "UDim2" then n[k] = { v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset }
     elseif t == "UDim" then n[k] = { v.Scale, v.Offset }
-    elseif t == "Color3" then n[k] = string.format("rgb(%d,%d,%d)", v.R * 255, v.G * 255, v.B * 255)
+    elseif t == "Color3" then
+      local c = string.format("rgb(%d,%d,%d)", v.R * 255, v.G * 255, v.B * 255)
+      n[k] = vyrion and vyrionColors[c] or c
     elseif t == "Vector2" then n[k] = { v.X, v.Y }
     elseif t == "string" or t == "boolean" or (t == "number" and v == v and math.abs(v) < math.huge) then n[k] = v
     elseif t == "table" and v.Name and not v.Connect then n[k] = v.Name end
   end
   local children = {}
-  for i, c in o.children do children[i] = node(c) end
+  for i, c in o.children do children[i] = node(c, vyrion) end
   if #children > 0 then n.ch = children end
   return n
 end

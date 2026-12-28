@@ -5,6 +5,8 @@
 <div id="s"></div>
 <script>
 const data=/*DATA*/null, s=document.getElementById('s');
+const vyrion=Object.values(data.tree).some(g=>g.Vyrion);
+const accent=vyrion?'rgb(50,230,150)':'rgb(0,146,214)';
 const dim=(a,i)=>'calc('+a[i]*100+'% + '+a[i+1]+'px)';
 const side=v=>v=='Left'||v=='Top'?'flex-start':v=='Right'||v=='Bottom'?'flex-end':'center';
 function draw(n,parent,list){
@@ -54,7 +56,7 @@ function hide(win){
 function wire(e,n){
   if(n.Kind=='toggle'){
     const track=e.children[1], knob=track.children[0]; let on=n.On;
-    e.onclick=()=>{on=!on;knob.style.left=(on?26:2)+'px';knob.style.background=on?'rgb(0,146,214)':'rgb(100,100,100)';};
+    e.onclick=()=>{on=!on;knob.style.left=(on?26:2)+'px';knob.style.background=on?accent:'rgb(100,100,100)';};
   }
   if(n.Kind=='slider'){
     const bar=e.children[1], fill=bar.children[0], label=bar.children[1].firstChild;
@@ -99,7 +101,7 @@ if(!data.tree.length){s.style.color='#fff';s.textContent='El script no creó nin
 // Muestra una pestaña de la ventana y marca su botón.
 function show(win,i){
   win.querySelectorAll('[data-page]').forEach(p=>p.style.display=p.dataset.page==i?'':'none');
-  win.querySelectorAll('[data-tab]').forEach(b=>{const on=b.dataset.tab==i;b.style.background=on?'#d2d2d2':'#464646';b.style.color=on?'#323232':'#f0f0f0';});
+  win.querySelectorAll('[data-tab]').forEach(b=>{const on=b.dataset.tab==i;b.style.background=on?(vyrion?'#20402c':'#d2d2d2'):(vyrion?'#161c17':'#464646');b.style.color=on?(vyrion?'#ebf8ee':'#323232'):'#f0f0f0';});
 }
 s.querySelectorAll('[data-tab="1"]').forEach(b=>show(b.parentElement.parentElement,1));
 // Encuadra la interfaz completa, sin recortes, en el tamaño disponible.
