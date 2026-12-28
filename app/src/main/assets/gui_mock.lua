@@ -119,7 +119,7 @@ local function lenient(t)
   return setmetatable(t, { __index = function() return function() end end })
 end
 local function row(page, name, height)
-  local f = box(page, 0, 0, udim2(1, 0, 0, height or 36), rgb(35, 35, 35), 6)
+  local f = box(page, 0, 0, udim2(1, 0, 0, height or 37), rgb(35, 35, 35), 6)
   make("UIStroke", f, { Color = rgb(50, 50, 50), Thickness = 1 })
   local title = label(f, name, udim2(0, 10, 0, 0), udim2(0.6, 0, 0, 36))
   return f, title
@@ -153,23 +153,27 @@ local function makeTab(page)
   end
   function Tab:CreateToggle(c)
     local f = row(page, c.Name)
-    local track = box(f, 0, 0, udim2(0, 40, 0, 20), rgb(60, 60, 60), 10)
-    track.Position = udim2(1, -50, 0, 8)
-    local knob = box(track, 3, 3, udim2(0, 14, 0, 14), white, 7)
+    local track = box(f, 0, 0, udim2(0, 44, 0, 20), rgb(30, 30, 30), 10)
+    track.Position = udim2(1, -54, 0, 8)
+    make("UIStroke", track, { Color = rgb(70, 70, 70), Thickness = 1 })
+    local knob = box(track, 2, 2, udim2(0, 16, 0, 16), rgb(100, 100, 100), 8)
     f.Kind = "toggle"
     local function set(_, on)
       f.On = not not on
-      knob.Position = udim2(0, on and 23 or 3, 0, 3)
-      track.BackgroundColor3 = on and rgb(0, 146, 214) or rgb(60, 60, 60)
+      knob.Position = udim2(0, on and 26 or 2, 0, 2)
+      knob.BackgroundColor3 = on and rgb(0, 146, 214) or rgb(100, 100, 100)
     end
     set(nil, c.CurrentValue)
     return lenient({ CurrentValue = c.CurrentValue, Set = set })
   end
   function Tab:CreateSlider(c)
-    local f = row(page, c.Name, 52)
-    local value = right(f, "")
-    local bar = box(f, 10, 36, udim2(1, -20, 0, 8), rgb(60, 60, 60), 4)
-    local fill = box(bar, 0, 0, udim2(0, 0, 1, 0), rgb(50, 138, 220), 4)
+    local f = row(page, c.Name)
+    local bar = box(f, 0, 0, udim2(0.5, -9, 0, 29), rgb(33, 52, 68), 15)
+    bar.Position = udim2(0.5, 0, 0, 4)
+    bar.ClipsDescendants = true
+    make("UIStroke", bar, { Color = rgb(50, 110, 160), Thickness = 1 })
+    local fill = box(bar, 0, 0, udim2(0, 0, 1, 0), rgb(50, 138, 220), 15)
+    local value = label(bar, "", udim2(0, 18, 0, 0), udim2(1, -18, 1, 0))
     local low, high = c.Range[1], c.Range[2]
     f.Kind, f.Min, f.Max, f.Step, f.Suffix = "slider", low, high, c.Increment or 1, c.Suffix or ""
     local function set(_, v)
@@ -189,7 +193,7 @@ local function makeTab(page)
     local function set(_, v)
       f.Current = type(v) == "table" and table.concat(v, "\n") or tostring(v or "")
       if type(v) == "table" then v = table.concat(v, ", ") end
-      value.Text = tostring(v or "") .. "  ▾"
+      value.Text = tostring(v or "") .. "   ⌄"
     end
     set(nil, c.CurrentOption)
     return lenient({ CurrentOption = c.CurrentOption, Set = set, Refresh = refresh })
@@ -218,23 +222,24 @@ function Rayfield:CreateWindow(config)
   local main = box(gui, 0, 0, udim2(0, 500, 0, 260), rgb(25, 25, 25), 10)
   main.AnchorPoint = Vector2.new(0.5, 0.5)
   main.Position = udim2(0.5, 0, 0.5, 0)
-  label(main, config.Name, udim2(0, 14, 0, 0), udim2(1, -50, 0, 38), { TextSize = 15, Font = "GothamBold" })
+  label(main, config.Name, udim2(0, 14, 0, 0), udim2(1, -50, 0, 38), { TextSize = 15 })
+  box(main, 0, 41, udim2(1, 0, 0, 1), rgb(55, 55, 55))
   label(main, "✕", udim2(1, -34, 0, 0), udim2(0, 30, 0, 38))
-  local bar = box(main, 10, 38, udim2(1, -20, 0, 28), white)
+  local bar = box(main, 16, 49, udim2(1, -32, 0, 28), white)
   bar.BackgroundTransparency = 1
   make("UIListLayout", bar, { FillDirection = "Horizontal", Padding = UDim.new(0, 6) })
   local count = 0
   local Window = {}
   function Window:CreateTab(name)
     count += 1
-    local button = make("TextButton", bar, { Text = tostring(name), Size = udim2(0, 100, 1, 0), TextSize = 12,
+    local button = make("TextButton", bar, { Text = tostring(name), Size = udim2(0, 30 + 7 * #tostring(name), 1, 0), TextSize = 12,
       TextColor3 = white, BackgroundColor3 = rgb(70, 70, 70), TabButton = count })
     make("UICorner", button, { CornerRadius = UDim.new(1, 0) })
-    local page = box(main, 10, 72, udim2(1, -20, 1, -80), white)
+    local page = box(main, 16, 85, udim2(1, -32, 1, -91), white)
     page.BackgroundTransparency = 1
     page.Page = count
     page.Scroll = true
-    make("UIListLayout", page, { Padding = UDim.new(0, 6) })
+    make("UIListLayout", page, { Padding = UDim.new(0, 4) })
     return makeTab(page)
   end
   return lenient(Window)
