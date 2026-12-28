@@ -1,18 +1,17 @@
-<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>body{margin:0;background:#202632;overflow:hidden;font-family:sans-serif}
-#s{position:relative;width:720px;height:420px;transform-origin:0 0}
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1">
+<style>html,body{margin:0;width:100%;height:100%;background:#202632;overflow:hidden;font-family:sans-serif}
+#s{position:fixed;left:0;top:0;width:712px;height:320px;transform-origin:0 0}
 #s div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:pre-wrap}</style>
 <div id="s"></div>
 <script>
 const data=/*DATA*/null, s=document.getElementById('s');
-const fit=()=>s.style.transform='scale('+innerWidth/720+')'; onresize=fit; fit();
 const dim=(a,i)=>'calc('+a[i]*100+'% + '+a[i+1]+'px)';
 const side=v=>v=='Left'||v=='Top'?'flex-start':v=='Right'||v=='Bottom'?'flex-end':'center';
 function draw(n,parent,list){
   if(n.c.startsWith('UI')||n.Visible===false)return;
   const e=document.createElement('div'), st=e.style, kids=n.ch||[];
   const mod=c=>kids.find(k=>k.c==c);
-  if(n.c=='ScreenGui'){st.inset='0';}
+  if(n.c=='ScreenGui'){st.left=st.right=st.bottom='0';st.top=n.IgnoreGuiInset?'0':'58px';}
   else{
     const p=n.Position||[0,0,0,0], z=n.Size||[0,0,0,0], a=n.AnchorPoint||[0,0];
     st.width=dim(z,0); st.height=dim(z,2);
@@ -39,4 +38,15 @@ function draw(n,parent,list){
 }
 (data.tree.length?data.tree:[]).forEach(g=>draw(g,s,false));
 if(!data.tree.length){s.style.color='#fff';s.textContent='El script no creó ninguna interfaz visible.';}
+// Encuadra la interfaz completa, sin recortes, en el tamaño disponible.
+function fit(){
+  s.style.transform='none';
+  const r=[...s.querySelectorAll(':scope > div > div')].map(e=>e.getBoundingClientRect()).filter(b=>b.width&&b.height);
+  const x=r.length?Math.min(...r.map(b=>b.left)):0, y=r.length?Math.min(...r.map(b=>b.top)):0;
+  const w=r.length?Math.max(...r.map(b=>b.right))-x:712, h=r.length?Math.max(...r.map(b=>b.bottom))-y:320;
+  const W=document.documentElement.clientWidth, H=document.documentElement.clientHeight;
+  const k=Math.min((W-16)/w,(H-16)/h,1.5);
+  s.style.transform=`translate(${(W-w*k)/2-x*k}px,${(H-h*k)/2-y*k}px) scale(${k})`;
+}
+onresize=fit; onload=fit; fit();
 </script>
