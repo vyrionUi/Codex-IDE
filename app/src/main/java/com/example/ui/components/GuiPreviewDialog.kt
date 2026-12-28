@@ -1,5 +1,15 @@
 package com.example.ui.components
 
+import kotlinx.coroutines.launch
+import java.io.File
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.Image
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.graphics.BitmapFactory
 import android.app.Activity
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
@@ -43,6 +53,23 @@ fun GuiPreviewDialog(
             if (data.has("tree")) asset("gui_preview.html").replace("/*DATA*/null", json.replace("</", "<\\/")) else null
         }
     }
+    // Fondo elegido por el usuario: se copia a la app para recordarlo.
+    val scope = rememberCoroutineScope()
+    val backgroundFile = remember { File(context.filesDir, "preview_background") }
+    var background by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(Unit) { background = withContext(Dispatchers.IO) { loadBackground(backgroundFile) } }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            background = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                        backgroundFile.outputStream().use { input.copyTo(it) }
+                    }
+                }
+                loadBackground(backgroundFile)
+            }
+        }
+    }
     // Horizontal mientras está abierta, como un juego de Roblox; al cerrar se restaura.
     DisposableEffect(Unit) {
         var current = context
@@ -57,6 +84,9 @@ fun GuiPreviewDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Box(Modifier.fillMaxSize().background(Color(0xFF202632))) {
+            background?.let {
+                Image(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
             val page = html
             if (page == null) {
                 Text("Generando…", color = Color.White, modifier = Modifier.align(Alignment.Center))
@@ -65,6 +95,7 @@ fun GuiPreviewDialog(
                     factory = {
                         WebView(it).apply {
                             settings.javaScriptEnabled = true
+                            setBackgroundColor(android.graphics.Color.TRANSPARENT)
                             layoutParams = ViewGroup.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -81,9 +112,38 @@ fun GuiPreviewDialog(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            TextButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) {
-                Text("✕ Cerrar", color = Color.White)
+            Column(Modifier.align(Alignment.TopStart).padding(4.dp)) {
+                PreviewButton("✕ Cerrar", onClose)
+                PreviewButton("Fondo") { picker.launch("image/*") }
+                if (background != null) {
+                    PreviewButton("Quitar fondo") {
+                        backgroundFile.delete()
+                        background = null
+                    }
+                }
             }
         }
     }
+}
+
+@Composable
+private fun PreviewButton(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(
+            text,
+            color = Color.White,
+            modifier = Modifier.background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 2.dp)
+        )
+    }
+}
+
+/** Carga la imagen reducida (máx. ~1600 px) para no agotar la memoria. */
+private fun loadBackground(file: File): ImageBitmap? {
+    if (!file.exists()) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeFile(file.path, options)?.asImageBitmap()
 }

@@ -224,7 +224,7 @@ function Rayfield:CreateWindow(config)
   main.Position = udim2(0.5, 0, 0.5, 0)
   label(main, config.Name, udim2(0, 14, 0, 0), udim2(1, -50, 0, 38), { TextSize = 15 })
   box(main, 0, 41, udim2(1, 0, 0, 1), rgb(55, 55, 55))
-  label(main, "✕", udim2(1, -34, 0, 0), udim2(0, 30, 0, 38))
+  label(main, "✕", udim2(1, -34, 0, 0), udim2(0, 30, 0, 38), { Closer = true })
   local bar = box(main, 16, 49, udim2(1, -32, 0, 28), white)
   bar.BackgroundTransparency = 1
   make("UIListLayout", bar, { FillDirection = "Horizontal", Padding = UDim.new(0, 6) })

@@ -1,5 +1,5 @@
 <!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1">
-<style>html,body{margin:0;width:100%;height:100%;background:#202632;overflow:hidden;font-family:sans-serif}
+<style>html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font-family:sans-serif}
 #s{position:fixed;left:0;top:0;width:712px;height:320px;transform-origin:0 0}
 #s div{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;white-space:pre-wrap}</style>
 <div id="s"></div>
@@ -39,6 +39,16 @@ function draw(n,parent,list){
   parent.appendChild(e);
   [...kids].sort((a,b)=>l?(a.LayoutOrder||0)-(b.LayoutOrder||0):0).forEach(k=>draw(k,e,!!l));
   if(n.Kind)wire(e,n);
+  if(n.Closer)e.onclick=()=>hide(e.parentElement);
+}
+// Como Rayfield: la ✕ oculta la ventana y deja un botón para volver a abrirla.
+function hide(win){
+  const pill=document.createElement('button');
+  pill.textContent='Show Rayfield';
+  pill.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:10px 22px;border:0;border-radius:20px;background:rgba(25,25,25,.75);color:#ddd;font-weight:700';
+  pill.onclick=()=>{pill.remove();win.style.display='';fit();};
+  win.style.display='none';
+  document.body.appendChild(pill);
 }
 // Toques en los controles. Solo cambian la apariencia: no ejecutan los Callback.
 function wire(e,n){
@@ -62,7 +72,8 @@ function wire(e,n){
   if(n.Kind=='dropdown'){
     const label=e.children[1].firstChild, options=(n.Options||'').split('\n').filter(Boolean);
     let chosen=(n.Current||'').split('\n').filter(Boolean), menu=null;
-    const close=()=>{menu.remove();menu=null;};
+    const text=()=>label.textContent=chosen.join(', ')+'   '+(menu?'⌃':'⌄');
+    const close=()=>{menu.remove();menu=null;text();};
     e.onclick=()=>{
       if(menu)return close();
       menu=document.createElement('div');
@@ -70,16 +81,16 @@ function wire(e,n){
       options.forEach(o=>{
         const b=document.createElement('div');
         b.textContent=o;
-        b.style.cssText='position:relative;width:100%;height:28px;flex-shrink:0;border-radius:5px;font-size:12px;color:#f0f0f0';
+        b.style.cssText='position:relative;width:100%;height:32px;flex-shrink:0;justify-content:flex-start;padding-left:10px;border:1px solid #333;border-radius:6px;font-size:12px;color:#f0f0f0';
         const paint=()=>b.style.background=chosen.includes(o)?'#464646':'#232323';
         b.onclick=()=>{
           chosen=!n.Multi?[o]:chosen.includes(o)?chosen.filter(x=>x!=o):[...chosen,o];
-          label.textContent=chosen.join(', ')+'   ⌄';
-          if(n.Multi)paint();else close();
+          if(n.Multi){paint();text();}else close();
         };
         paint(); menu.appendChild(b);
       });
       e.after(menu);
+      text();
     };
   }
 }
