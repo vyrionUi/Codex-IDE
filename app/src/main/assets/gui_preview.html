@@ -38,6 +38,50 @@ function draw(n,parent,list){
   if(n.Page)e.dataset.page=n.Page;
   parent.appendChild(e);
   [...kids].sort((a,b)=>l?(a.LayoutOrder||0)-(b.LayoutOrder||0):0).forEach(k=>draw(k,e,!!l));
+  if(n.Kind)wire(e,n);
+}
+// Toques en los controles. Solo cambian la apariencia: no ejecutan los Callback.
+function wire(e,n){
+  if(n.Kind=='toggle'){
+    const track=e.children[1], knob=track.children[0]; let on=n.On;
+    e.onclick=()=>{on=!on;knob.style.left=(on?23:3)+'px';track.style.background=on?'rgb(0,146,214)':'rgb(60,60,60)';};
+  }
+  if(n.Kind=='slider'){
+    const label=e.children[1].firstChild, bar=e.children[2], fill=bar.children[0];
+    const move=ev=>{
+      const r=bar.getBoundingClientRect(), t=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));
+      const step=n.Step||1;
+      const v=+Math.max(n.Min,Math.min(n.Max,n.Min+Math.round(t*(n.Max-n.Min)/step)*step)).toFixed(3);
+      label.textContent=v+' '+n.Suffix;
+      fill.style.width=(n.Max>n.Min?(v-n.Min)/(n.Max-n.Min)*100:0)+'%';
+    };
+    e.style.touchAction='none';
+    e.onpointerdown=ev=>{e.setPointerCapture(ev.pointerId);move(ev);};
+    e.onpointermove=ev=>{if(e.hasPointerCapture(ev.pointerId))move(ev);};
+  }
+  if(n.Kind=='dropdown'){
+    const label=e.children[1].firstChild, options=(n.Options||'').split('\n').filter(Boolean);
+    let chosen=(n.Current||'').split('\n').filter(Boolean), menu=null;
+    const close=()=>{menu.remove();menu=null;};
+    e.onclick=()=>{
+      if(menu)return close();
+      menu=document.createElement('div');
+      menu.style.cssText='position:relative;flex-shrink:0;width:100%;flex-direction:column;gap:2px';
+      options.forEach(o=>{
+        const b=document.createElement('div');
+        b.textContent=o;
+        b.style.cssText='position:relative;width:100%;height:28px;flex-shrink:0;border-radius:5px;font-size:12px;color:#f0f0f0';
+        const paint=()=>b.style.background=chosen.includes(o)?'#464646':'#232323';
+        b.onclick=()=>{
+          chosen=!n.Multi?[o]:chosen.includes(o)?chosen.filter(x=>x!=o):[...chosen,o];
+          label.textContent=chosen.join(', ')+'  ▾';
+          if(n.Multi)paint();else close();
+        };
+        paint(); menu.appendChild(b);
+      });
+      e.after(menu);
+    };
+  }
 }
 (data.tree.length?data.tree:[]).forEach(g=>draw(g,s,false));
 if(!data.tree.length){s.style.color='#fff';s.textContent='El script no creó ninguna interfaz visible.';}

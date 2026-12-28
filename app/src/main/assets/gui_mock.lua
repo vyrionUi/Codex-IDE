@@ -156,7 +156,9 @@ local function makeTab(page)
     local track = box(f, 0, 0, udim2(0, 40, 0, 20), rgb(60, 60, 60), 10)
     track.Position = udim2(1, -50, 0, 8)
     local knob = box(track, 3, 3, udim2(0, 14, 0, 14), white, 7)
+    f.Kind = "toggle"
     local function set(_, on)
+      f.On = not not on
       knob.Position = udim2(0, on and 23 or 3, 0, 3)
       track.BackgroundColor3 = on and rgb(0, 146, 214) or rgb(60, 60, 60)
     end
@@ -169,7 +171,9 @@ local function makeTab(page)
     local bar = box(f, 10, 36, udim2(1, -20, 0, 8), rgb(60, 60, 60), 4)
     local fill = box(bar, 0, 0, udim2(0, 0, 1, 0), rgb(50, 138, 220), 4)
     local low, high = c.Range[1], c.Range[2]
+    f.Kind, f.Min, f.Max, f.Step, f.Suffix = "slider", low, high, c.Increment or 1, c.Suffix or ""
     local function set(_, v)
+      f.Value = v
       value.Text = tostring(v) .. " " .. (c.Suffix or "")
       fill.Size = udim2(math.clamp((v - low) / math.max(high - low, 1e-9), 0, 1), 0, 1, 0)
     end
@@ -179,12 +183,16 @@ local function makeTab(page)
   function Tab:CreateDropdown(c)
     local f = row(page, c.Name)
     local value = right(f, "")
+    f.Kind, f.Multi = "dropdown", not not c.MultipleOptions
+    local function refresh(_, list) f.Options = table.concat(list or {}, "\n") end
+    refresh(nil, c.Options)
     local function set(_, v)
+      f.Current = type(v) == "table" and table.concat(v, "\n") or tostring(v or "")
       if type(v) == "table" then v = table.concat(v, ", ") end
       value.Text = tostring(v or "") .. "  ▾"
     end
     set(nil, c.CurrentOption)
-    return lenient({ CurrentOption = c.CurrentOption, Set = set })
+    return lenient({ CurrentOption = c.CurrentOption, Set = set, Refresh = refresh })
   end
   function Tab:CreateInput(c)
     local f = row(page, c.Name)
