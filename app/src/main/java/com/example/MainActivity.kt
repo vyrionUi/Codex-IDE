@@ -150,6 +150,7 @@ fun CodeXIdeApp(
     val discordAccount by viewModel.discordAccountState.collectAsStateWithLifecycle()
     val claudeBridge by viewModel.claudeBridgeState.collectAsStateWithLifecycle()
     val publishState by viewModel.publishController.state.collectAsStateWithLifecycle()
+    var showPublish by remember { mutableStateOf(false) }
     val vyrionState by viewModel.vyrionState.collectAsStateWithLifecycle()
     val vyrionConflict by viewModel.vyrionConflict.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -307,6 +308,18 @@ fun CodeXIdeApp(
                     VerticalDivider(color = colors.border, thickness = 1.dp, modifier = Modifier.fillMaxHeight())
                 }
 
+                val activeTab = uiState.openTabs.firstOrNull { it.id == uiState.activeTabId }
+                if (showPublish && activeTab != null) {
+                    com.example.ui.components.PublishFileDialog(
+                        fileName = activeTab.fileName,
+                        path = activeTab.relativePath,
+                        project = viewModel.publishController.publisher.currentProject(),
+                        state = publishState,
+                        onPublish = { viewModel.publishController.publishFile(activeTab.relativePath, activeTab.content, it) },
+                        onOpenSettings = { showPublish = false; navigateTopLevel(IdeRoute.Settings) },
+                        onClose = { showPublish = false }
+                    )
+                }
                 val previewTab by viewModel.guiPreviewTab.collectAsState()
                 previewTab?.let { tab ->
                     com.example.ui.components.GuiPreviewDialog(
@@ -380,6 +393,7 @@ fun CodeXIdeApp(
 
                     composable<IdeRoute.Editor> {
                         EditorScreen(
+                            onPublishFile = { viewModel.publishController.store.setMessage(null); showPublish = true },
                             onConsoleEntryClick = { viewModel.openError(it) },
                             uiState = uiState,
                             preferences = preferences,

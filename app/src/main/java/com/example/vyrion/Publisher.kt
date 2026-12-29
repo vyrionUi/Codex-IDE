@@ -44,6 +44,14 @@ class Publisher(
         return describe(publishContent(project, path, files.readPlain(path), target, name))
     }
 
+    fun currentProject(): String? = files.activeProjectName()
+
+    /** Botón «Publicar» del editor: usa el texto abierto, aunque no esté guardado. */
+    fun publishOpenFile(path: String, content: String, target: String): String {
+        val project = currentProject() ?: throw IllegalArgumentException("No hay ningún proyecto abierto.")
+        return describe(publishContent(project, path, content, target, null))
+    }
+
     /** Botón «Actualizar» de la UI: vuelve a leer el archivo y actualiza el mismo enlace. */
     fun republish(id: String): String {
         val p = store.publications().firstOrNull { it.id == id }

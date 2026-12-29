@@ -91,6 +91,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun EditorScreen(
     onConsoleEntryClick: (com.example.model.ConsoleEntry) -> Unit = {},
+    onPublishFile: () -> Unit = {},
     uiState: IdeUiState,
     preferences: IdePreferences,
     isExpandedWidth: Boolean,
@@ -229,6 +230,10 @@ fun EditorScreen(
                 onOpenToolsMenu = { toolsMenuOpen = true },
                 onDismissToolsMenu = { toolsMenuOpen = false },
                 toolsMenuContent = {
+                    DropdownMenuItem(
+                        text = { Text("Publicar en GitHub / Pastefy...") },
+                        onClick = { toolsMenuOpen = false; onPublishFile() }
+                    )
                     DropdownMenuItem(
                         text = { Text("Buscar archivo rápido...") },
                         onClick = { toolsMenuOpen = false; showQuickOpenDialog = true }

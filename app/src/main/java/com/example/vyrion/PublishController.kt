@@ -25,6 +25,17 @@ class PublishController(
     private val ownerRepo = Regex("^[A-Za-z0-9._-]*$")
     private val branchName = Regex("^[A-Za-z0-9._/-]+$")
 
+    fun publishFile(path: String, content: String, target: PublishTarget) {
+        if (store.state.value.busyId != null) return
+        store.setBusy(target.id)
+        store.setMessage(null)
+        scope.launch(Dispatchers.IO) {
+            val result = runCatching { publisher.publishOpenFile(path, content, target.id) }
+            store.setMessage(result.getOrElse { it.message ?: "No se pudo publicar." })
+            store.setBusy(null)
+        }
+    }
+
     fun handle(action: PublishAction) {
         when (action) {
             is PublishAction.SetAllowClaude -> store.setAllowClaude(action.value)
