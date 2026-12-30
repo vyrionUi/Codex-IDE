@@ -92,6 +92,7 @@ import kotlinx.coroutines.launch
 fun EditorScreen(
     onConsoleEntryClick: (com.example.model.ConsoleEntry) -> Unit = {},
     onPublishFile: () -> Unit = {},
+    onOpenChat: () -> Unit = {},
     uiState: IdeUiState,
     preferences: IdePreferences,
     isExpandedWidth: Boolean,
@@ -230,6 +231,10 @@ fun EditorScreen(
                 onOpenToolsMenu = { toolsMenuOpen = true },
                 onDismissToolsMenu = { toolsMenuOpen = false },
                 toolsMenuContent = {
+                    DropdownMenuItem(
+                        text = { Text("Chat con IA...") },
+                        onClick = { toolsMenuOpen = false; onOpenChat() }
+                    )
                     DropdownMenuItem(
                         text = { Text("Publicar en GitHub / Pastefy...") },
                         onClick = { toolsMenuOpen = false; onPublishFile() }

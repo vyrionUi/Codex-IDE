@@ -151,6 +151,7 @@ fun CodeXIdeApp(
     val claudeBridge by viewModel.claudeBridgeState.collectAsStateWithLifecycle()
     val publishState by viewModel.publishController.state.collectAsStateWithLifecycle()
     var showPublish by remember { mutableStateOf(false) }
+    var showChat by remember { mutableStateOf(false) }
     val vyrionState by viewModel.vyrionState.collectAsStateWithLifecycle()
     val vyrionConflict by viewModel.vyrionConflict.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -309,6 +310,13 @@ fun CodeXIdeApp(
                 }
 
                 val activeTab = uiState.openTabs.firstOrNull { it.id == uiState.activeTabId }
+                if (showChat) {
+                    com.example.ui.components.AiChatDialog(
+                        fileName = activeTab?.fileName,
+                        fileContent = activeTab?.content,
+                        onClose = { showChat = false }
+                    )
+                }
                 if (showPublish && activeTab != null) {
                     com.example.ui.components.PublishFileDialog(
                         fileName = activeTab.fileName,
@@ -393,6 +401,7 @@ fun CodeXIdeApp(
 
                     composable<IdeRoute.Editor> {
                         EditorScreen(
+                            onOpenChat = { showChat = true },
                             onPublishFile = { viewModel.publishController.store.setMessage(null); showPublish = true },
                             onConsoleEntryClick = { viewModel.openError(it) },
                             uiState = uiState,
